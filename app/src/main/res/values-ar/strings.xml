@@ -1,0 +1,148 @@
+<resources>
+    <string name="app_name">Floating Clock</string>
+
+    <!-- Navigation -->
+    <string name="nav_control">التحكم</string>
+    <string name="nav_appearance">المظهر</string>
+    <string name="nav_shortcuts">الاختصارات</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Header & Preview -->
+    <string name="header_subtitle">ساعة عائمة مرنة مستوحاة من HyperOS</string>
+    <string name="preview_badge">معاينة مباشرة</string>
+    <string name="preview_hint">اضغط لإظهار الاختصارات • اضغط مطولاً على الساعة العائمة للتعديل السريع</string>
+
+    <!-- Master Control -->
+    <string name="control_floating_clock">الساعة العائمة</string>
+    <string name="control_status_running">تعمل بحرية فوق جميع التطبيقات</string>
+    <string name="control_status_stopped">متوقفة</string>
+    <string name="control_status_permission_needed">مطلوب إذن الظهور فوق التطبيقات</string>
+    <string name="action_reset_position">إعادة تعيين الموضع</string>
+    <string name="action_toggle_shortcuts">تجربة الاختصارات</string>
+
+    <!-- Permissions -->
+    <string name="section_permissions">الصلاحيات والجاهزية</string>
+    <string name="perm_overlay_title">الظهور فوق التطبيقات الأخرى</string>
+    <string name="perm_overlay_desc">مطلوب لعرض الساعة العائمة والاختصارات فوق كافة الشاشات والتطبيقات.</string>
+    <string name="perm_notifications_title">إشعار الخدمة المستمر</string>
+    <string name="perm_notifications_desc">يحافظ على استقرار الساعة في الخلفية ويتيح إيقافها بضغطة واحدة.</string>
+    <string name="perm_granted">ممنوح</string>
+    <string name="perm_required">مطلوب</string>
+    <string name="perm_recommended">موصى به</string>
+    <string name="action_grant">منح الإذن</string>
+
+    <!-- Shape & Layout -->
+    <string name="section_shape_layout">الشكل والتخطيط</string>
+    <string name="label_clock_shape">شكل الساعة</string>
+    <string name="clock_shape_pill">كبسولة</string>
+    <string name="clock_shape_squircle">مربع دائري</string>
+    <string name="clock_shape_rounded">حواف ناعمة</string>
+    <string name="clock_shape_circle">دائري</string>
+    <string name="clock_shape_sharp">مستطيل حاد</string>
+    <string name="clock_shape_cut">زوايا مشطوفة</string>
+    <string name="label_corner_radius">درجة استدارة الحواف</string>
+    <string name="label_layout_mode">ترتيب العناصر</string>
+    <string name="layout_horizontal">أفقي</string>
+    <string name="layout_stacked">عمودي مكدس</string>
+
+    <!-- Appearance Screen -->
+    <string name="section_visible_elements">إظهار وإزالة العناصر</string>
+    <string name="label_24h_format">نظام 24 ساعة</string>
+    <string name="label_12h_format">نظام 12 ساعة</string>
+    <string name="label_date_mode">عرض التاريخ واليوم</string>
+    <string name="date_mode_full">اليوم والتاريخ</string>
+    <string name="date_mode_date_only">التاريخ فقط</string>
+    <string name="date_mode_day_only">اليوم فقط</string>
+    <string name="date_mode_hidden">إخفاء</string>
+    <string name="label_show_seconds">عرض الثواني</string>
+    <string name="label_show_seconds_desc">تحديث كل ثانية بدلاً من كل دقيقة</string>
+    <string name="label_show_ampm">إظهار ص / م</string>
+    <string name="label_show_ampm_desc">إظهار أو إزالة رمز الفترة في نظام 12 ساعة</string>
+    <string name="label_show_divider">إظهار الخط الفاصل</string>
+    <string name="label_show_divider_desc">الفاصل بين الوقت والتاريخ</string>
+    <string name="label_show_expand_arrow">إظهار سهم الاختصارات</string>
+    <string name="label_show_expand_arrow_desc">إزالته يمنح الساعة مظهراً أبسط وأنقى</string>
+    <string name="label_show_border">إظهار الإطار الخارجي</string>
+    <string name="label_show_border_desc">إظهار أو إزالة الإطار المحيط بالساعة</string>
+    <string name="label_border_width">سُمك الإطار</string>
+    <string name="label_show_shadow">إظهار الظل</string>
+    <string name="label_show_shadow_desc">تفعيل أو إزالة الظل الخلفي للنص والحاوية</string>
+
+    <string name="section_size_opacity">الحجم والشفافية</string>
+    <string name="label_clock_size">حجم الساعة</string>
+    <string name="label_clock_padding">المساحة الداخلية</string>
+    <string name="label_transparent_bg">إخفاء الخلفية تماماً</string>
+    <string name="label_transparent_bg_desc">يجعل الخلفية شفافة بالكامل مع أرقام واضحة</string>
+    <string name="label_bg_opacity">شفافية الخلفية</string>
+    <string name="label_overall_opacity">الشفافية الكلية للساعة</string>
+
+    <string name="section_colors">الألوان</string>
+    <string name="label_text_color">لون الساعة</string>
+    <string name="label_bg_color">لون الخلفية</string>
+
+    <!-- Shortcuts Screen -->
+    <string name="section_shortcut_style">تخصيص شريط الاختصارات</string>
+    <string name="label_shortcuts_enabled">تفعيل الاختصارات العائمة</string>
+    <string name="label_shortcuts_enabled_desc">أوقفه لإزالة شريط الاختصارات والاكتفاء بالساعة فقط</string>
+    <string name="label_icon_shape">شكل الأيقونات</string>
+    <string name="shape_squircle">مربع دائري</string>
+    <string name="shape_circle">دائري</string>
+    <string name="shape_rounded">مستدير الحواف</string>
+    <string name="shape_pill">كبسولة</string>
+    <string name="label_icon_size">حجم الأيقونات</string>
+    <string name="label_tap_clock_toggle">الضغط على الساعة يفتح الاختصارات</string>
+    <string name="label_auto_collapse">إخفاء الاختصارات بعد فتح التطبيق</string>
+
+    <string name="section_active_shortcuts">الاختصارات النشطة</string>
+    <string name="action_add_app">إضافة تطبيق</string>
+    <string name="empty_shortcuts_title">لا توجد اختصارات بعد</string>
+    <string name="empty_shortcuts_desc">أضف تطبيقاتك المفضلة هنا، ثم اضغط على الساعة العائمة لفتحها فوراً.</string>
+    <string name="cd_move_up">تحريك الاختصار للأعلى</string>
+    <string name="cd_move_down">تحريك الاختصار للأسفل</string>
+    <string name="cd_remove_shortcut">حذف الاختصار</string>
+
+    <!-- App Picker -->
+    <string name="picker_title">اختر التطبيقات المثبتة</string>
+    <string name="picker_search_hint">ابحث عن تطبيق…</string>
+    <string name="picker_loading">جارٍ تحميل التطبيقات…</string>
+    <string name="picker_empty">لا توجد تطبيقات مطابقة</string>
+    <string name="picker_done">تم</string>
+
+    <!-- Settings Screen -->
+    <string name="section_appearance_app">مظهر التطبيق</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">نهاري</string>
+    <string name="theme_dark">ليلي</string>
+
+    <string name="section_behavior">سلوك النافذة والبطارية</string>
+    <string name="label_auto_boot">التشغيل التلقائي بعد إعادة التشغيل</string>
+    <string name="label_auto_boot_desc">يعيد تشغيل الساعة العائمة تلقائياً بعد إعادة تشغيل الهاتف</string>
+    <string name="label_snap_edge">محاذاة لحواف الشاشة</string>
+    <string name="label_snap_edge_desc">أوقفه لتبقى الساعة حرة تماماً في أي مكان تضعه على الشاشة</string>
+    <string name="label_battery_settings">إعدادات البطارية والتطبيق</string>
+    <string name="label_battery_settings_desc">لضمان العمل المستمر في الخلفية على أجهزة Xiaomi و HyperOS</string>
+
+    <string name="section_maintenance">إعادة الضبط</string>
+    <string name="label_reset_all">استعادة الإعدادات الافتراضية</string>
+    <string name="label_reset_all_desc">يعيد ضبط الألوان والحجم والشكل وموضع الساعة</string>
+    <string name="dialog_reset_title">استعادة الإعدادات؟</string>
+    <string name="dialog_reset_body">سيتم استعادة الألوان والحجم والشكل والموضع الافتراضي مع الاحتفاظ باختصاراتك.</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_confirm_reset">استعادة</string>
+
+    <!-- Notification & Service -->
+    <string name="notif_channel_name">الساعة العائمة</string>
+    <string name="notif_channel_desc">يحافظ على عرض الساعة العائمة والاختصارات فوق التطبيقات.</string>
+    <string name="notif_title">الساعة العائمة قيد التشغيل</string>
+    <string name="notif_text">اسحب بحرية، اضغط للاختصارات، واضغط مطولاً للتعديل السريع.</string>
+    <string name="notif_action_settings">تخصيص</string>
+    <string name="notif_action_stop">إيقاف</string>
+    <string name="notif_boot_resume_title">اضغط لتشغيل الساعة العائمة</string>
+    <string name="notif_boot_resume_text">قيّد النظام التشغيل التلقائي بالخلفية بعد الإقلاع. اضغط للاستئناف.</string>
+
+    <!-- Feedback -->
+    <string name="msg_position_reset">تم توسيط موضع الساعة</string>
+    <string name="msg_settings_reset">تمت استعادة الإعدادات الافتراضية</string>
+    <string name="msg_launch_failed">تعذر فتح %1$s</string>
+    <string name="cd_floating_clock">الساعة العائمة</string>
+</resources>

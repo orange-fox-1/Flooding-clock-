@@ -1,0 +1,272 @@
+package com.example.ui
+
+import android.app.Application
+import android.graphics.drawable.Drawable
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.InstalledAppsRepository
+import com.example.data.SettingsRepository
+import com.example.model.AppThemeMode
+import com.example.model.ClockLayoutMode
+import com.example.model.ClockSettings
+import com.example.model.ClockShape
+import com.example.model.DateDisplayMode
+import com.example.model.InstalledAppInfo
+import com.example.model.ShortcutApp
+import com.example.model.ShortcutIconShape
+import com.example.service.FloatingClockService
+import com.example.service.OverlayStateHolder
+import com.example.util.PermissionUtils
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class FloatingClockViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appContext = application.applicationContext
+    private val settingsRepository = SettingsRepository.getInstance(appContext)
+    private val appsRepository = InstalledAppsRepository(appContext)
+
+    val settings: StateFlow<ClockSettings> = settingsRepository.settingsFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = ClockSettings()
+        )
+
+    val isServiceRunning: StateFlow<Boolean> = OverlayStateHolder.isServiceRunning
+
+    private val _hasOverlayPermission = MutableStateFlow(PermissionUtils.canDrawOverlays(appContext))
+    val hasOverlayPermission: StateFlow<Boolean> = _hasOverlayPermission.asStateFlow()
+
+    private val _hasNotificationPermission = MutableStateFlow(PermissionUtils.hasNotificationPermission(appContext))
+    val hasNotificationPermission: StateFlow<Boolean> = _hasNotificationPermission.asStateFlow()
+
+    private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
+    val installedApps: StateFlow<List<InstalledAppInfo>> = _installedApps.asStateFlow()
+
+    private val _isLoadingApps = MutableStateFlow(false)
+    val isLoadingApps: StateFlow<Boolean> = _isLoadingApps.asStateFlow()
+
+    private val _previewShortcutsExpanded = MutableStateFlow(false)
+    val previewShortcutsExpanded: StateFlow<Boolean> = _previewShortcutsExpanded.asStateFlow()
+
+    init {
+        loadInstalledApps()
+    }
+
+    fun refreshPermissionsAndSyncService() {
+        val overlayGranted = PermissionUtils.canDrawOverlays(appContext)
+        _hasOverlayPermission.value = overlayGranted
+        _hasNotificationPermission.value = PermissionUtils.hasNotificationPermission(appContext)
+
+        viewModelScope.launch {
+            val current = settings.value
+            if (current.isClockEnabled && overlayGranted && !OverlayStateHolder.isServiceRunning.value) {
+                FloatingClockService.start(appContext)
+            } else if (!overlayGranted && OverlayStateHolder.isServiceRunning.value) {
+                FloatingClockService.stop(appContext)
+                settingsRepository.setClockEnabled(false)
+            }
+        }
+    }
+
+    fun loadInstalledApps() {
+        if (_isLoadingApps.value) return
+        viewModelScope.launch {
+            _isLoadingApps.value = true
+            _installedApps.value = appsRepository.getLaunchableApps()
+            _isLoadingApps.value = false
+        }
+    }
+
+    fun toggleFloatingClock(enable: Boolean): Boolean {
+        if (enable && !PermissionUtils.canDrawOverlays(appContext)) {
+            _hasOverlayPermission.value = false
+            return false
+        }
+        viewModelScope.launch {
+            settingsRepository.setClockEnabled(enable)
+            if (enable) {
+                FloatingClockService.start(appContext)
+            } else {
+                FloatingClockService.stop(appContext)
+            }
+        }
+        return true
+    }
+
+    fun togglePreviewShortcuts() {
+        _previewShortcutsExpanded.value = !_previewShortcutsExpanded.value
+    }
+
+    fun resetPosition() {
+        viewModelScope.launch {
+            settingsRepository.resetPosition()
+            FloatingClockService.resetPosition(appContext)
+        }
+    }
+
+    fun setClockScale(scale: Float) {
+        viewModelScope.launch { settingsRepository.setClockScale(scale) }
+    }
+
+    fun setClockPaddingScale(paddingScale: Float) {
+        viewModelScope.launch { settingsRepository.setClockPaddingScale(paddingScale) }
+    }
+
+    fun setClockShape(shape: ClockShape) {
+        viewModelScope.launch { settingsRepository.setClockShape(shape) }
+    }
+
+    fun setCustomCornerRadiusDp(radiusDp: Int) {
+        viewModelScope.launch { settingsRepository.setCustomCornerRadiusDp(radiusDp) }
+    }
+
+    fun setClockLayoutMode(mode: ClockLayoutMode) {
+        viewModelScope.launch { settingsRepository.setClockLayoutMode(mode) }
+    }
+
+    fun setIs24Hour(is24Hour: Boolean) {
+        viewModelScope.launch { settingsRepository.setIs24Hour(is24Hour) }
+    }
+
+    fun setShowSeconds(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowSeconds(show) }
+    }
+
+    fun setShowAmPm(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowAmPm(show) }
+    }
+
+    fun setDateDisplayMode(mode: DateDisplayMode) {
+        viewModelScope.launch { settingsRepository.setDateDisplayMode(mode) }
+    }
+
+    fun setShowDivider(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowDivider(show) }
+    }
+
+    fun setShowExpandArrow(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowExpandArrow(show) }
+    }
+
+    fun setShowBorder(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowBorder(show) }
+    }
+
+    fun setBorderWidthDp(widthDp: Float) {
+        viewModelScope.launch { settingsRepository.setBorderWidthDp(widthDp) }
+    }
+
+    fun setShowShadow(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowShadow(show) }
+    }
+
+    fun setClockTextColor(colorArgb: Long) {
+        viewModelScope.launch { settingsRepository.setClockTextColor(colorArgb) }
+    }
+
+    fun setBackgroundColor(colorArgb: Long) {
+        viewModelScope.launch { settingsRepository.setBackgroundColor(colorArgb) }
+    }
+
+    fun setBackgroundAlpha(alpha: Float) {
+        viewModelScope.launch { settingsRepository.setBackgroundAlpha(alpha) }
+    }
+
+    fun setTransparentBackground(transparent: Boolean) {
+        viewModelScope.launch { settingsRepository.setTransparentBackground(transparent) }
+    }
+
+    fun setOverallAlpha(alpha: Float) {
+        viewModelScope.launch { settingsRepository.setOverallAlpha(alpha) }
+    }
+
+    fun setShortcutsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setShortcutsEnabled(enabled) }
+    }
+
+    fun setShortcutIconShape(shape: ShortcutIconShape) {
+        viewModelScope.launch { settingsRepository.setShortcutIconShape(shape) }
+    }
+
+    fun setShortcutIconSizeDp(sizeDp: Int) {
+        viewModelScope.launch { settingsRepository.setShortcutIconSizeDp(sizeDp) }
+    }
+
+    fun setTapClockTogglesShortcuts(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setTapClockTogglesShortcuts(enabled) }
+    }
+
+    fun setAutoCollapseShortcuts(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoCollapseShortcuts(enabled) }
+    }
+
+    fun setAutoStartOnBoot(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoStartOnBoot(enabled) }
+    }
+
+    fun setSnapToEdge(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSnapToEdge(enabled) }
+    }
+
+    fun setAppThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch { settingsRepository.setAppThemeMode(mode) }
+    }
+
+    fun toggleShortcutApp(app: InstalledAppInfo) {
+        viewModelScope.launch {
+            val current = settings.value.shortcuts.toMutableList()
+            val existingIdx = current.indexOfFirst { it.packageName == app.packageName }
+            if (existingIdx >= 0) {
+                current.removeAt(existingIdx)
+            } else {
+                current.add(
+                    ShortcutApp(
+                        packageName = app.packageName,
+                        label = app.label,
+                        activityName = app.activityName
+                    )
+                )
+            }
+            settingsRepository.setShortcuts(current)
+        }
+    }
+
+    fun removeShortcut(packageName: String) {
+        viewModelScope.launch {
+            val updated = settings.value.shortcuts.filterNot { it.packageName == packageName }
+            settingsRepository.setShortcuts(updated)
+        }
+    }
+
+    fun moveShortcut(index: Int, delta: Int) {
+        viewModelScope.launch {
+            val list = settings.value.shortcuts.toMutableList()
+            val targetIndex = index + delta
+            if (index !in list.indices || targetIndex !in list.indices) return@launch
+            val item = list.removeAt(index)
+            list.add(targetIndex, item)
+            settingsRepository.setShortcuts(list)
+        }
+    }
+
+    fun resetVisualSettings() {
+        viewModelScope.launch {
+            settingsRepository.resetVisualAndBehaviorSettings()
+            FloatingClockService.resetPosition(appContext)
+        }
+    }
+
+    fun resolveAppIcon(packageName: String): Drawable? {
+        return appsRepository.loadAppIcon(packageName)
+    }
+
+    fun launchShortcut(shortcut: ShortcutApp): Boolean {
+        return appsRepository.launchShortcut(shortcut)
+    }
+}

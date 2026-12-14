@@ -1,0 +1,148 @@
+<resources>
+    <string name="app_name">Floating Clock</string>
+
+    <!-- Navigation -->
+    <string name="nav_control">Control</string>
+    <string name="nav_appearance">Style</string>
+    <string name="nav_shortcuts">Shortcuts</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Header & Preview -->
+    <string name="header_subtitle">HyperOS-inspired floating overlay</string>
+    <string name="preview_badge">Live Preview</string>
+    <string name="preview_hint">Tap to toggle shortcuts • Long-press overlay to quick edit</string>
+
+    <!-- Master Control -->
+    <string name="control_floating_clock">Floating Clock</string>
+    <string name="control_status_running">Active above all apps</string>
+    <string name="control_status_stopped">Inactive</string>
+    <string name="control_status_permission_needed">Overlay permission required</string>
+    <string name="action_reset_position">Reset Position</string>
+    <string name="action_toggle_shortcuts">Test Shortcuts</string>
+
+    <!-- Permissions -->
+    <string name="section_permissions">Permissions &amp; Readiness</string>
+    <string name="perm_overlay_title">Display Over Other Apps</string>
+    <string name="perm_overlay_desc">Required to show the floating clock and shortcuts on top of any app.</string>
+    <string name="perm_notifications_title">Persistent Status Notification</string>
+    <string name="perm_notifications_desc">Keeps the background service reliable and lets you stop the clock anytime.</string>
+    <string name="perm_granted">Granted</string>
+    <string name="perm_required">Required</string>
+    <string name="perm_recommended">Recommended</string>
+    <string name="action_grant">Grant</string>
+
+    <!-- Shape & Layout -->
+    <string name="section_shape_layout">Shape &amp; Layout</string>
+    <string name="label_clock_shape">Clock Shape</string>
+    <string name="clock_shape_pill">Capsule</string>
+    <string name="clock_shape_squircle">Squircle</string>
+    <string name="clock_shape_rounded">Rounded</string>
+    <string name="clock_shape_circle">Circle</string>
+    <string name="clock_shape_sharp">Rectangle</string>
+    <string name="clock_shape_cut">Chamfered</string>
+    <string name="label_corner_radius">Corner Roundness</string>
+    <string name="label_layout_mode">Arrangement</string>
+    <string name="layout_horizontal">Horizontal</string>
+    <string name="layout_stacked">Stacked</string>
+
+    <!-- Appearance Screen -->
+    <string name="section_visible_elements">Show &amp; Remove Elements</string>
+    <string name="label_24h_format">24-Hour Clock</string>
+    <string name="label_12h_format">12-Hour Clock</string>
+    <string name="label_date_mode">Date &amp; Day Display</string>
+    <string name="date_mode_full">Day &amp; Date</string>
+    <string name="date_mode_date_only">Date Only</string>
+    <string name="date_mode_day_only">Day Only</string>
+    <string name="date_mode_hidden">Hidden</string>
+    <string name="label_show_seconds">Show Seconds</string>
+    <string name="label_show_seconds_desc">Updates every second instead of every minute</string>
+    <string name="label_show_ampm">Show AM / PM</string>
+    <string name="label_show_ampm_desc">Show or hide period label in 12-hour mode</string>
+    <string name="label_show_divider">Show Separator Line</string>
+    <string name="label_show_divider_desc">Divider line between time and date</string>
+    <string name="label_show_expand_arrow">Show Shortcuts Arrow</string>
+    <string name="label_show_expand_arrow_desc">Hides the expand arrow icon for a cleaner look</string>
+    <string name="label_show_border">Show Outline Border</string>
+    <string name="label_show_border_desc">Removes or shows the subtle frame around the clock</string>
+    <string name="label_border_width">Border Thickness</string>
+    <string name="label_show_shadow">Show Drop Shadow</string>
+    <string name="label_show_shadow_desc">Toggle soft depth shadow behind clock and digits</string>
+
+    <string name="section_size_opacity">Size &amp; Transparency</string>
+    <string name="label_clock_size">Clock Scale</string>
+    <string name="label_clock_padding">Inner Spacing</string>
+    <string name="label_transparent_bg">Fully Transparent Background</string>
+    <string name="label_transparent_bg_desc">Hides the pill backdrop and leaves crisp floating digits</string>
+    <string name="label_bg_opacity">Background Opacity</string>
+    <string name="label_overall_opacity">Clock Opacity</string>
+
+    <string name="section_colors">Colors</string>
+    <string name="label_text_color">Clock Text Color</string>
+    <string name="label_bg_color">Background Tint</string>
+
+    <!-- Shortcuts Screen -->
+    <string name="section_shortcut_style">Shortcut Bar Style</string>
+    <string name="label_shortcuts_enabled">Show Floating Shortcuts</string>
+    <string name="label_shortcuts_enabled_desc">Turn off to keep only the pure floating clock</string>
+    <string name="label_icon_shape">Icon Shape</string>
+    <string name="shape_squircle">Squircle</string>
+    <string name="shape_circle">Circle</string>
+    <string name="shape_rounded">Rounded</string>
+    <string name="shape_pill">Soft Pill</string>
+    <string name="label_icon_size">Icon Size</string>
+    <string name="label_tap_clock_toggle">Tap Clock to Expand Shortcuts</string>
+    <string name="label_auto_collapse">Collapse After Launching App</string>
+
+    <string name="section_active_shortcuts">Active Shortcuts</string>
+    <string name="action_add_app">Add App</string>
+    <string name="empty_shortcuts_title">No Floating Shortcuts Yet</string>
+    <string name="empty_shortcuts_desc">Add your favorite apps here. Tap the floating clock anytime to open them instantly.</string>
+    <string name="cd_move_up">Move shortcut up</string>
+    <string name="cd_move_down">Move shortcut down</string>
+    <string name="cd_remove_shortcut">Remove shortcut</string>
+
+    <!-- App Picker -->
+    <string name="picker_title">Choose Installed Apps</string>
+    <string name="picker_search_hint">Search apps…</string>
+    <string name="picker_loading">Loading installed apps…</string>
+    <string name="picker_empty">No matching apps found</string>
+    <string name="picker_done">Done</string>
+
+    <!-- Settings Screen -->
+    <string name="section_appearance_app">App Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <string name="section_behavior">Overlay Behavior &amp; Battery</string>
+    <string name="label_auto_boot">Auto-Start After Reboot</string>
+    <string name="label_auto_boot_desc">Automatically restores the floating clock when your device restarts</string>
+    <string name="label_snap_edge">Snap Near Screen Edges</string>
+    <string name="label_snap_edge_desc">Leave off to place the clock freely anywhere on screen</string>
+    <string name="label_battery_settings">Battery &amp; App Info</string>
+    <string name="label_battery_settings_desc">Ensure background execution is unrestricted on HyperOS/MIUI devices</string>
+
+    <string name="section_maintenance">Reset &amp; Diagnostics</string>
+    <string name="label_reset_all">Reset All Settings</string>
+    <string name="label_reset_all_desc">Restores default clock style, position, and preferences</string>
+    <string name="dialog_reset_title">Reset Settings?</string>
+    <string name="dialog_reset_body">This will restore default colors, size, and overlay position. Your shortcuts will be kept.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm_reset">Reset</string>
+
+    <!-- Notification & Service -->
+    <string name="notif_channel_name">Floating Clock Overlay</string>
+    <string name="notif_channel_desc">Keeps the floating clock and quick shortcuts visible above apps.</string>
+    <string name="notif_title">Floating Clock is active</string>
+    <string name="notif_text">Drag anywhere freely, tap for shortcuts, long-press to quick edit.</string>
+    <string name="notif_action_settings">Customize</string>
+    <string name="notif_action_stop">Turn Off</string>
+    <string name="notif_boot_resume_title">Tap to restore Floating Clock</string>
+    <string name="notif_boot_resume_text">System restricted background start after reboot. Tap to resume.</string>
+
+    <!-- Feedback -->
+    <string name="msg_position_reset">Clock position centered</string>
+    <string name="msg_settings_reset">Settings restored to defaults</string>
+    <string name="msg_launch_failed">Could not launch %1$s</string>
+    <string name="cd_floating_clock">Floating clock overlay</string>
+</resources>
