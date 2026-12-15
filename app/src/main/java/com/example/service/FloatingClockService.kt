@@ -21,9 +21,11 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.compose.runtime.LaunchedEffect
@@ -141,6 +143,7 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     } else if (wasUnsetX) {
                         centerOverlayPosition()
                     }
+                    updateOverlayOrientationVisibility(settings, resources.configuration.orientation)
                 } else {
                     if (overlayRoot != null) {
                         detachOverlayWindow()
@@ -209,6 +212,7 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        updateOverlayOrientationVisibility(latestSettings, newConfig.orientation)
         clampOverlayWithinBounds()
         clampMiniWindowWithinBounds()
     }
@@ -346,7 +350,7 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     }
                 }
 
-                LaunchedEffect(settings.showSeconds, settings.hourlyChimeEnabled) {
+                LaunchedEffect(settings.showSeconds, settings.pulseColonEnabled, settings.hourlyChimeEnabled) {
                     var lastHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
                     while (true) {
                         val now = System.currentTimeMillis()
@@ -360,7 +364,8 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         } else if (minute > 0) {
                             lastHour = hour
                         }
-                        val interval = if (settings.showSeconds) 1_000L else 60_000L
+                        val needsSecondTick = settings.showSeconds || settings.pulseColonEnabled
+                        val interval = if (needsSecondTick) 1_000L else 60_000L
                         val delayMs = interval - (now % interval) + 15L
                         delay(delayMs)
                     }
@@ -592,6 +597,7 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
         runCatching {
             windowManager.addView(container, params)
+            updateOverlayOrientationVisibility(initialSettings, resources.configuration.orientation)
             if (initialSettings.positionX < 0) {
                 container.post { centerOverlayPosition() }
             }
@@ -599,6 +605,15 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             overlayRoot = null
             layoutParams = null
             stopSelf()
+        }
+    }
+
+    private fun updateOverlayOrientationVisibility(settings: ClockSettings, orientation: Int) {
+        val root = overlayRoot ?: return
+        val shouldHide = settings.autoHideInLandscape && orientation == Configuration.ORIENTATION_LANDSCAPE
+        val targetVisibility = if (shouldHide) View.GONE else View.VISIBLE
+        if (root.visibility != targetVisibility) {
+            root.visibility = targetVisibility
         }
     }
 
@@ -827,22 +842,24 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     }
 
     private fun triggerTimerCompletionFeedback() {
-        runCatching {
-            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vm = getSystemService(VibratorManager::class.java)
-                vm?.defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                getSystemService(VIBRATOR_SERVICE) as? Vibrator
-            }
-            if (vibrator?.hasVibrator() == true) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(
-                        VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 260), -1)
-                    )
+        if (latestSettings.hapticFeedbackEnabled) {
+            runCatching {
+                val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val vm = getSystemService(VibratorManager::class.java)
+                    vm?.defaultVibrator
                 } else {
                     @Suppress("DEPRECATION")
-                    vibrator.vibrate(350L)
+                    getSystemService(VIBRATOR_SERVICE) as? Vibrator
+                }
+                if (vibrator?.hasVibrator() == true) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vibrator.vibrate(
+                            VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 260), -1)
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        vibrator.vibrate(350L)
+                    }
                 }
             }
         }
@@ -850,6 +867,7 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     }
 
     private fun triggerHourlyChimePulse() {
+        if (!latestSettings.hapticFeedbackEnabled) return
         runCatching {
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 getSystemService(VibratorManager::class.java)?.defaultVibrator
@@ -907,6 +925,9 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         var moveStartY = params.y
         var resizeStartW = params.width
         var resizeStartH = params.height
+        var pendingResizeW = params.width
+        var pendingResizeH = params.height
+        var lastResizeLayoutAtMs = 0L
 
         val composeView = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
@@ -923,6 +944,10 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 FloatingMiniWindow(
                     activeApp = activeApp,
                     noteText = settings.quickNoteText,
+                    counterValue = settings.miniCounterValue,
+                    counterTarget = settings.miniCounterTarget,
+                    tasks = settings.miniTasks,
+                    hapticEnabled = settings.hapticFeedbackEnabled,
                     isKeyboardFocusable = isKeyboardFocusable,
                     isMinimized = isMinimized,
                     opacity = windowOpacity,
@@ -932,6 +957,21 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     onNoteChange = { text ->
                         serviceScope.launch {
                             settingsRepository.setQuickNoteText(text)
+                        }
+                    },
+                    onCounterChange = { nextVal ->
+                        serviceScope.launch {
+                            settingsRepository.setMiniCounterValue(nextVal)
+                        }
+                    },
+                    onCounterTargetChange = { nextTarget ->
+                        serviceScope.launch {
+                            settingsRepository.setMiniCounterTarget(nextTarget)
+                        }
+                    },
+                    onTasksChange = { updatedTasks ->
+                        serviceScope.launch {
+                            settingsRepository.setMiniTasks(updatedTasks)
                         }
                     },
                     onToggleKeyboardFocus = { focusable ->
@@ -973,17 +1013,24 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         val maxH = resources.displayMetrics.heightPixels
                         val viewW = miniWindowRoot?.width?.takeIf { it > 0 } ?: 150
                         val viewH = miniWindowRoot?.height?.takeIf { it > 0 } ?: 150
-                        params.x = (moveStartX + dx).coerceIn(0, (maxW - viewW).coerceAtLeast(0))
-                        params.y = (moveStartY + dy).coerceIn(0, (maxH - viewH).coerceAtLeast(0))
-                        miniWindowRoot?.let { v ->
-                            if (v.isAttachedToWindow) {
-                                runCatching { windowManager.updateViewLayout(v, params) }
+                        val nextX = (moveStartX + dx).coerceIn(0, (maxW - viewW).coerceAtLeast(0))
+                        val nextY = (moveStartY + dy).coerceIn(0, (maxH - viewH).coerceAtLeast(0))
+                        if (params.x != nextX || params.y != nextY) {
+                            params.x = nextX
+                            params.y = nextY
+                            miniWindowRoot?.let { v ->
+                                if (v.isAttachedToWindow) {
+                                    runCatching { windowManager.updateViewLayout(v, params) }
+                                }
                             }
                         }
                     },
                     onResizeStart = {
                         resizeStartW = params.width
                         resizeStartH = params.height
+                        pendingResizeW = params.width
+                        pendingResizeH = params.height
+                        lastResizeLayoutAtMs = 0L
                     },
                     onResizeBy = { dw, dh ->
                         val minW = (210 * density).roundToInt()
@@ -992,13 +1039,34 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         val maxH = (resources.displayMetrics.heightPixels - params.y - 24).coerceAtLeast(minH)
                         val newW = (resizeStartW + dw).coerceIn(minW, maxW)
                         val newH = (resizeStartH + dh).coerceIn(minH, maxH)
-                        params.width = newW
-                        params.height = newH
-                        lastSavedExpandedWidth = newW
-                        lastSavedExpandedHeight = newH
-                        miniWindowRoot?.let { v ->
-                            if (v.isAttachedToWindow) {
-                                runCatching { windowManager.updateViewLayout(v, params) }
+                        pendingResizeW = newW
+                        pendingResizeH = newH
+                        val nowMs = android.os.SystemClock.uptimeMillis()
+                        val deltaW = kotlin.math.abs(newW - params.width)
+                        val deltaH = kotlin.math.abs(newH - params.height)
+                        if ((deltaW >= 4 || deltaH >= 4) && (nowMs - lastResizeLayoutAtMs >= 32L)) {
+                            lastResizeLayoutAtMs = nowMs
+                            params.width = newW
+                            params.height = newH
+                            lastSavedExpandedWidth = newW
+                            lastSavedExpandedHeight = newH
+                            miniWindowRoot?.let { v ->
+                                if (v.isAttachedToWindow) {
+                                    runCatching { windowManager.updateViewLayout(v, params) }
+                                }
+                            }
+                        }
+                    },
+                    onResizeEnd = {
+                        if (params.width != pendingResizeW || params.height != pendingResizeH) {
+                            params.width = pendingResizeW
+                            params.height = pendingResizeH
+                            lastSavedExpandedWidth = pendingResizeW
+                            lastSavedExpandedHeight = pendingResizeH
+                            miniWindowRoot?.let { v ->
+                                if (v.isAttachedToWindow) {
+                                    runCatching { windowManager.updateViewLayout(v, params) }
+                                }
                             }
                         }
                     },
@@ -1040,6 +1108,13 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }
         if (view.isAttachedToWindow) {
             runCatching { windowManager.updateViewLayout(view, params) }
+            if (!focusable) {
+                view.clearFocus()
+                runCatching {
+                    val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
+                    imm?.hideSoftInputFromWindow(view.windowToken, 0)
+                }
+            }
         }
     }
 

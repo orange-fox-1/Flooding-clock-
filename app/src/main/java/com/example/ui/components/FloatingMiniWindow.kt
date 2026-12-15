@@ -4,8 +4,9 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.view.MotionEvent
+import android.os.Build
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -14,10 +15,14 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +31,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,66 +42,88 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.ExposurePlus1
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Minimize
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.model.MiniAppType
+import com.example.model.MiniTaskItem
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.PlusJakartaSansFamily
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.Locale
+import java.util.UUID
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun FloatingMiniWindow(
     activeApp: MiniAppType,
     noteText: String,
+    counterValue: Int,
+    counterTarget: Int,
+    tasks: List<MiniTaskItem>,
+    hapticEnabled: Boolean,
     isKeyboardFocusable: Boolean,
     isMinimized: Boolean,
     opacity: Float,
     onSelectApp: (MiniAppType) -> Unit,
     onNoteChange: (String) -> Unit,
+    onCounterChange: (Int) -> Unit,
+    onCounterTargetChange: (Int) -> Unit,
+    onTasksChange: (List<MiniTaskItem>) -> Unit,
     onToggleKeyboardFocus: (Boolean) -> Unit,
     onToggleMinimized: (Boolean) -> Unit,
     onCycleOpacity: () -> Unit,
@@ -102,45 +131,42 @@ fun FloatingMiniWindow(
     onMoveBy: (dx: Int, dy: Int) -> Unit,
     onResizeStart: () -> Unit,
     onResizeBy: (dw: Int, dh: Int) -> Unit,
+    onResizeEnd: () -> Unit = {},
     onClose: () -> Unit
 ) {
-    var moveDownX by remember { mutableFloatStateOf(0f) }
-    var moveDownY by remember { mutableFloatStateOf(0f) }
-
-    var resizeDownX by remember { mutableFloatStateOf(0f) }
-    var resizeDownY by remember { mutableFloatStateOf(0f) }
+    val currentMoveStart by rememberUpdatedState(onMoveStart)
+    val currentMoveBy by rememberUpdatedState(onMoveBy)
+    val currentResizeStart by rememberUpdatedState(onResizeStart)
+    val currentResizeBy by rememberUpdatedState(onResizeBy)
+    val currentResizeEnd by rememberUpdatedState(onResizeEnd)
+    val currentRequestKeyboard by rememberUpdatedState { onToggleKeyboardFocus(true) }
 
     if (isMinimized) {
-        val bubbleIcon = when (activeApp) {
-            MiniAppType.CALCULATOR -> Icons.Rounded.Calculate
-            MiniAppType.STICKY_NOTE -> Icons.Rounded.EditNote
-            MiniAppType.MINI_BROWSER -> Icons.Rounded.Language
-        }
+        val bubbleIcon = miniAppIconFor(activeApp)
+        var totalDx by remember { mutableFloatStateOf(0f) }
+        var totalDy by remember { mutableFloatStateOf(0f) }
+
         Box(
             modifier = Modifier
-                .size(54.dp)
+                .size(56.dp)
                 .shadow(12.dp, CircleShape)
                 .clip(CircleShape)
                 .background(Color(0xFF0F172A).copy(alpha = 0.94f))
                 .border(1.5.dp, Color(0xFF38BDF8), CircleShape)
-                .pointerInteropFilter { event ->
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            moveDownX = event.rawX
-                            moveDownY = event.rawY
-                            onMoveStart()
-                            false
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = {
+                            totalDx = 0f
+                            totalDy = 0f
+                            currentMoveStart()
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDx += dragAmount.x
+                            totalDy += dragAmount.y
+                            currentMoveBy(totalDx.roundToInt(), totalDy.roundToInt())
                         }
-                        MotionEvent.ACTION_MOVE -> {
-                            val dx = (event.rawX - moveDownX).roundToInt()
-                            val dy = (event.rawY - moveDownY).roundToInt()
-                            if (kotlin.math.abs(dx) > 10 || kotlin.math.abs(dy) > 10) {
-                                onMoveBy(dx, dy)
-                            }
-                            false
-                        }
-                        else -> false
-                    }
+                    )
                 }
                 .clickable { onToggleMinimized(false) },
             contentAlignment = Alignment.Center
@@ -160,95 +186,113 @@ fun FloatingMiniWindow(
         modifier = Modifier
             .fillMaxSize()
             .alpha(opacity.coerceIn(0.45f, 1.0f))
-            .shadow(16.dp, cardShape)
             .clip(cardShape)
-            .background(Color(0xFF0B1220).copy(alpha = 0.95f))
-            .border(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.55f), cardShape)
+            .background(Color(0xFF0B1220).copy(alpha = 0.96f))
+            .border(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.62f), cardShape)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Draggable Header Bar
+            // Row 1: Dedicated Left Drag Handle + Unobstructed Right Command Bar
+            var headerDx by remember { mutableFloatStateOf(0f) }
+            var headerDy by remember { mutableFloatStateOf(0f) }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFF152036))
-                    .pointerInteropFilter { event ->
-                        when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> {
-                                moveDownX = event.rawX
-                                moveDownY = event.rawY
-                                onMoveStart()
-                                true
-                            }
-                            MotionEvent.ACTION_MOVE -> {
-                                onMoveBy(
-                                    (event.rawX - moveDownX).roundToInt(),
-                                    (event.rawY - moveDownY).roundToInt()
-                                )
-                                true
-                            }
-                            else -> true
-                        }
-                    }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.DragHandle,
-                    contentDescription = null,
-                    tint = Color(0xFF94A3B8),
-                    modifier = Modifier.size(16.dp)
-                )
-
-                // Mini-App Switcher Tabs
+                // Dedicated Drag Zone (does NOT wrap command buttons or switcher tabs!)
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = {
+                                    headerDx = 0f
+                                    headerDy = 0f
+                                    currentMoveStart()
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    headerDx += dragAmount.x
+                                    headerDy += dragAmount.y
+                                    currentMoveBy(headerDx.roundToInt(), headerDy.roundToInt())
+                                }
+                            )
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    MiniAppTabChip(
-                        selected = activeApp == MiniAppType.CALCULATOR,
-                        icon = Icons.Rounded.Calculate,
-                        label = stringResource(R.string.mini_app_calc),
-                        onClick = { onSelectApp(MiniAppType.CALCULATOR) }
+                    Icon(
+                        imageVector = Icons.Rounded.DragHandle,
+                        contentDescription = stringResource(R.string.mini_window_drag_hint),
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier.size(16.dp)
                     )
-                    MiniAppTabChip(
-                        selected = activeApp == MiniAppType.STICKY_NOTE,
-                        icon = Icons.Rounded.EditNote,
-                        label = stringResource(R.string.mini_app_notes),
-                        onClick = { onSelectApp(MiniAppType.STICKY_NOTE) }
-                    )
-                    MiniAppTabChip(
-                        selected = activeApp == MiniAppType.MINI_BROWSER,
-                        icon = Icons.Rounded.Language,
-                        label = stringResource(R.string.mini_app_browser),
-                        onClick = { onSelectApp(MiniAppType.MINI_BROWSER) }
+                    Text(
+                        text = stringResource(miniAppTitleRes(activeApp)),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                // Header Window Controls
+                // Command Bar Buttons (completely unobstructed & directly clickable)
                 MiniHeaderIconBtn(
                     icon = Icons.Rounded.Keyboard,
                     tint = if (isKeyboardFocusable) Color(0xFF34D399) else Color(0xFFCBD5E1),
+                    active = isKeyboardFocusable,
+                    contentDesc = stringResource(R.string.mini_cd_keyboard),
                     onClick = { onToggleKeyboardFocus(!isKeyboardFocusable) }
                 )
                 MiniHeaderIconBtn(
                     icon = Icons.Rounded.Opacity,
                     tint = Color(0xFF60A5FA),
+                    active = opacity < 0.95f,
+                    contentDesc = stringResource(R.string.mini_cd_opacity),
                     onClick = onCycleOpacity
                 )
                 MiniHeaderIconBtn(
                     icon = Icons.Rounded.Minimize,
                     tint = Color(0xFFFBBF24),
+                    active = false,
+                    contentDesc = stringResource(R.string.mini_cd_minimize),
                     onClick = { onToggleMinimized(true) }
                 )
                 MiniHeaderIconBtn(
                     icon = Icons.Rounded.Close,
                     tint = Color(0xFFFB7185),
+                    active = false,
+                    contentDesc = stringResource(R.string.mini_cd_close),
                     onClick = onClose
                 )
+            }
+
+            // Row 2: Dedicated Scrollable Mini-App Switcher Bar (no drag interception)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF10192D))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MiniAppType.entries.forEach { appType ->
+                    MiniAppTabChip(
+                        selected = activeApp == appType,
+                        icon = miniAppIconFor(appType),
+                        label = stringResource(miniAppTitleRes(appType)),
+                        onClick = { onSelectApp(appType) }
+                    )
+                }
             }
 
             // Active Mini-App Body
@@ -263,40 +307,56 @@ fun FloatingMiniWindow(
                         noteText = noteText,
                         isKeyboardFocusable = isKeyboardFocusable,
                         onNoteChange = onNoteChange,
-                        onRequestKeyboard = { onToggleKeyboardFocus(true) }
+                        onRequestKeyboard = { currentRequestKeyboard() }
                     )
                     MiniAppType.MINI_BROWSER -> MiniBrowserBody(
                         isKeyboardFocusable = isKeyboardFocusable,
-                        onRequestKeyboard = { onToggleKeyboardFocus(true) }
+                        onRequestKeyboard = { currentRequestKeyboard() }
+                    )
+                    MiniAppType.UNIT_CONVERTER -> MiniUnitConverterBody()
+                    MiniAppType.TALLY_COUNTER -> MiniCounterBody(
+                        counterValue = counterValue,
+                        counterTarget = counterTarget,
+                        hapticEnabled = hapticEnabled,
+                        onCounterChange = onCounterChange,
+                        onTargetChange = onCounterTargetChange
+                    )
+                    MiniAppType.CHECKLIST -> MiniChecklistBody(
+                        tasks = tasks,
+                        isKeyboardFocusable = isKeyboardFocusable,
+                        onTasksChange = onTasksChange,
+                        onRequestKeyboard = { currentRequestKeyboard() }
                     )
                 }
             }
         }
 
-        // Bottom-Right Resize Handle
+        // Bottom-Right Smooth Resize Handle
+        var resizeDw by remember { mutableFloatStateOf(0f) }
+        var resizeDh by remember { mutableFloatStateOf(0f) }
+
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .size(28.dp)
-                .clip(RoundedCornerShape(topStart = 12.dp, bottomEnd = 22.dp))
+                .size(30.dp)
+                .clip(RoundedCornerShape(topStart = 14.dp, bottomEnd = 22.dp))
                 .background(Color(0xFF38BDF8).copy(alpha = 0.28f))
-                .pointerInteropFilter { event ->
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            resizeDownX = event.rawX
-                            resizeDownY = event.rawY
-                            onResizeStart()
-                            true
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = {
+                            resizeDw = 0f
+                            resizeDh = 0f
+                            currentResizeStart()
+                        },
+                        onDragEnd = { currentResizeEnd() },
+                        onDragCancel = { currentResizeEnd() },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            resizeDw += dragAmount.x
+                            resizeDh += dragAmount.y
+                            currentResizeBy(resizeDw.roundToInt(), resizeDh.roundToInt())
                         }
-                        MotionEvent.ACTION_MOVE -> {
-                            onResizeBy(
-                                (event.rawX - resizeDownX).roundToInt(),
-                                (event.rawY - resizeDownY).roundToInt()
-                            )
-                            true
-                        }
-                        else -> true
-                    }
+                    )
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -307,6 +367,28 @@ fun FloatingMiniWindow(
                 modifier = Modifier.size(14.dp)
             )
         }
+    }
+}
+
+fun miniAppIconFor(appType: MiniAppType): ImageVector {
+    return when (appType) {
+        MiniAppType.CALCULATOR -> Icons.Rounded.Calculate
+        MiniAppType.STICKY_NOTE -> Icons.Rounded.EditNote
+        MiniAppType.MINI_BROWSER -> Icons.Rounded.Language
+        MiniAppType.UNIT_CONVERTER -> Icons.Rounded.SwapHoriz
+        MiniAppType.TALLY_COUNTER -> Icons.Rounded.ExposurePlus1
+        MiniAppType.CHECKLIST -> Icons.Rounded.Checklist
+    }
+}
+
+fun miniAppTitleRes(appType: MiniAppType): Int {
+    return when (appType) {
+        MiniAppType.CALCULATOR -> R.string.mini_app_calc
+        MiniAppType.STICKY_NOTE -> R.string.mini_app_notes
+        MiniAppType.MINI_BROWSER -> R.string.mini_app_browser
+        MiniAppType.UNIT_CONVERTER -> R.string.mini_app_converter
+        MiniAppType.TALLY_COUNTER -> R.string.mini_app_counter
+        MiniAppType.CHECKLIST -> R.string.mini_app_checklist
     }
 }
 
@@ -327,9 +409,9 @@ private fun MiniAppTabChip(
                 shape = RoundedCornerShape(10.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 7.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(
             imageVector = icon,
@@ -339,7 +421,7 @@ private fun MiniAppTabChip(
         )
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (selected) Color.White else Color(0xFFCBD5E1),
             maxLines = 1
@@ -351,21 +433,28 @@ private fun MiniAppTabChip(
 private fun MiniHeaderIconBtn(
     icon: ImageVector,
     tint: Color,
+    active: Boolean = false,
+    contentDesc: String? = null,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .size(26.dp)
+            .size(31.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.09f))
+            .background(if (active) tint.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f))
+            .border(
+                width = if (active) 1.dp else 0.5.dp,
+                color = if (active) tint.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.14f),
+                shape = CircleShape
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = null,
+            contentDescription = contentDesc,
             tint = tint,
-            modifier = Modifier.size(15.dp)
+            modifier = Modifier.size(16.dp)
         )
     }
 }
@@ -374,10 +463,6 @@ private fun MiniHeaderIconBtn(
 private fun MiniCalculatorBody() {
     var expression by remember { mutableStateOf("") }
     var resultText by remember { mutableStateOf("0") }
-
-    fun evaluateNow(expr: String): String {
-        return evalMathExpression(expr) ?: resultText
-    }
 
     fun onKey(key: String) {
         when (key) {
@@ -429,7 +514,6 @@ private fun MiniCalculatorBody() {
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Display
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -533,6 +617,7 @@ private fun MiniStickyNoteBody(
 ) {
     val context = LocalContext.current
     val copiedMsg = stringResource(R.string.mini_note_copied)
+    val requestKbState by rememberUpdatedState(onRequestKeyboard)
 
     Column(
         modifier = Modifier
@@ -555,7 +640,7 @@ private fun MiniStickyNoteBody(
                 color = if (isKeyboardFocusable) Color(0xFF34D399) else Color(0xFF94A3B8),
                 modifier = Modifier
                     .weight(1f)
-                    .clickable { onRequestKeyboard() },
+                    .clickable { requestKbState() },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -584,7 +669,12 @@ private fun MiniStickyNoteBody(
                 .clip(RoundedCornerShape(14.dp))
                 .background(Color(0xFFFEF3C7).copy(alpha = 0.12f))
                 .border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                .clickable { onRequestKeyboard() }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        requestKbState()
+                    }
+                }
                 .padding(10.dp)
         ) {
             if (noteText.isEmpty()) {
@@ -604,7 +694,9 @@ private fun MiniStickyNoteBody(
                     lineHeight = 19.sp
                 ),
                 cursorBrush = SolidColor(Color(0xFFFBBF24)),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onFocusChanged { if (it.isFocused) requestKbState() }
             )
         }
     }
@@ -619,6 +711,9 @@ private fun MiniBrowserBody(
     var urlInput by remember { mutableStateOf("https://www.google.com") }
     var progress by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var rendererCrashed by remember { mutableStateOf(false) }
+    var webViewNonce by remember { mutableIntStateOf(0) }
+    val requestKbState by rememberUpdatedState(onRequestKeyboard)
 
     fun navigateTo(raw: String) {
         val trimmed = raw.trim()
@@ -628,13 +723,19 @@ private fun MiniBrowserBody(
             else -> "https://www.google.com/search?q=${android.net.Uri.encode(trimmed)}"
         }
         urlInput = finalUrl
-        webViewRef?.loadUrl(finalUrl)
+        if (rendererCrashed) {
+            rendererCrashed = false
+            webViewNonce++
+        } else {
+            webViewRef?.loadUrl(finalUrl)
+        }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(webViewNonce) {
         onDispose {
             webViewRef?.apply {
                 stopLoading()
+                webChromeClient = null
                 destroy()
             }
             webViewRef = null
@@ -642,7 +743,6 @@ private fun MiniBrowserBody(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Quick Bookmark Chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -671,7 +771,6 @@ private fun MiniBrowserBody(
             }
         }
 
-        // Address Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -697,8 +796,13 @@ private fun MiniBrowserBody(
                         if (isKeyboardFocusable) Color(0xFF34D399) else Color.Transparent,
                         RoundedCornerShape(10.dp)
                     )
-                    .clickable { onRequestKeyboard() }
-                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            requestKbState()
+                        }
+                    }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 BasicTextField(
                     value = urlInput,
@@ -711,7 +815,9 @@ private fun MiniBrowserBody(
                     cursorBrush = SolidColor(Color(0xFF38BDF8)),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { navigateTo(urlInput) }),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { if (it.isFocused) requestKbState() }
                 )
             }
             MiniHeaderIconBtn(
@@ -721,7 +827,7 @@ private fun MiniBrowserBody(
             )
         }
 
-        if (progress in 1..99) {
+        if (progress in 1..99 && !rendererCrashed) {
             LinearProgressIndicator(
                 progress = { progress / 100f },
                 modifier = Modifier
@@ -731,42 +837,657 @@ private fun MiniBrowserBody(
             )
         }
 
-        AndroidView(
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
+        if (rendererCrashed) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(Color(0xFF0F172A))
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.mini_browser_crashed),
+                    fontSize = 12.sp,
+                    color = Color(0xFFCBD5E1)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF0EA5E9))
+                        .clickable {
+                            rendererCrashed = false
+                            webViewNonce++
+                        }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
                     )
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.useWideViewPort = true
-                    settings.loadWithOverviewMode = true
-                    settings.builtInZoomControls = true
-                    settings.displayZoomControls = false
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(
-                            view: WebView?,
-                            request: WebResourceRequest?
-                        ): Boolean = false
-
-                        override fun onPageFinished(view: WebView?, url: String?) {
-                            url?.let { urlInput = it }
-                        }
-                    }
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                            progress = newProgress
-                        }
-                    }
-                    loadUrl(urlInput)
-                    webViewRef = this
+                    Text(
+                        text = stringResource(R.string.mini_browser_reload),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
                 }
-            },
+            }
+        } else {
+            key(webViewNonce) {
+                AndroidView(
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                // Keep renderer active while hosted in a Service overlay window
+                                setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+                            }
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                            settings.builtInZoomControls = true
+                            settings.displayZoomControls = false
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?
+                                ): Boolean = false
+
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    url?.let { urlInput = it }
+                                }
+
+                                override fun onRenderProcessGone(
+                                    view: WebView?,
+                                    detail: RenderProcessGoneDetail?
+                                ): Boolean {
+                                    rendererCrashed = true
+                                    webViewRef = null
+                                    view?.let {
+                                        it.stopLoading()
+                                        (it.parent as? ViewGroup)?.removeView(it)
+                                        it.destroy()
+                                    }
+                                    return true
+                                }
+                            }
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                    progress = newProgress
+                                }
+                            }
+                            loadUrl(urlInput)
+                            webViewRef = this
+                        }
+                    },
+                    onRelease = { view ->
+                        view.stopLoading()
+                        view.webChromeClient = null
+                        view.destroy()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+private enum class ConverterCategory(val titleRes: Int) {
+    LENGTH(R.string.mini_conv_length),
+    WEIGHT(R.string.mini_conv_weight),
+    TEMP(R.string.mini_conv_temp),
+    SPEED(R.string.mini_conv_speed),
+    DATA(R.string.mini_conv_data)
+}
+
+private data class UnitDef(val label: String, val toBaseFactor: Double)
+
+@Composable
+private fun MiniUnitConverterBody() {
+    var category by remember { mutableStateOf(ConverterCategory.LENGTH) }
+    var inputStr by remember { mutableStateOf("1") }
+    var fromIdx by remember { mutableIntStateOf(0) }
+    var toIdx by remember { mutableIntStateOf(1) }
+
+    val units = remember(category) {
+        when (category) {
+            ConverterCategory.LENGTH -> listOf(
+                UnitDef("km", 1000.0),
+                UnitDef("m", 1.0),
+                UnitDef("cm", 0.01),
+                UnitDef("mi", 1609.344),
+                UnitDef("ft", 0.3048)
+            )
+            ConverterCategory.WEIGHT -> listOf(
+                UnitDef("kg", 1000.0),
+                UnitDef("g", 1.0),
+                UnitDef("lb", 453.59237),
+                UnitDef("oz", 28.34952)
+            )
+            ConverterCategory.TEMP -> listOf(
+                UnitDef("°C", 1.0),
+                UnitDef("°F", 1.0),
+                UnitDef("K", 1.0)
+            )
+            ConverterCategory.SPEED -> listOf(
+                UnitDef("km/h", 1.0 / 3.6),
+                UnitDef("m/s", 1.0),
+                UnitDef("mph", 0.44704)
+            )
+            ConverterCategory.DATA -> listOf(
+                UnitDef("GB", 1024.0 * 1024.0),
+                UnitDef("MB", 1024.0),
+                UnitDef("KB", 1.0),
+                UnitDef("TB", 1024.0 * 1024.0 * 1024.0)
+            )
+        }
+    }
+
+    val safeFrom = fromIdx.coerceIn(0, units.lastIndex)
+    val safeTo = toIdx.coerceIn(0, units.lastIndex)
+
+    val outputText = remember(category, inputStr, safeFrom, safeTo) {
+        val raw = inputStr.toDoubleOrNull() ?: 0.0
+        val res = if (category == ConverterCategory.TEMP) {
+            val celsius = when (safeFrom) {
+                0 -> raw
+                1 -> (raw - 32.0) * 5.0 / 9.0
+                else -> raw - 273.15
+            }
+            when (safeTo) {
+                0 -> celsius
+                1 -> celsius * 9.0 / 5.0 + 32.0
+                else -> celsius + 273.15
+            }
+        } else {
+            val baseVal = raw * units[safeFrom].toBaseFactor
+            baseVal / units[safeTo].toBaseFactor
+        }
+        val bd = BigDecimal.valueOf(res).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros()
+        bd.toPlainString()
+    }
+
+    fun onKey(k: String) {
+        when (k) {
+            "C" -> inputStr = "0"
+            "DEL" -> inputStr = if (inputStr.length <= 1) "0" else inputStr.dropLast(1)
+            "." -> if (!inputStr.contains('.')) inputStr += "."
+            "±" -> inputStr = if (inputStr.startsWith("-")) inputStr.drop(1) else if (inputStr != "0") "-$inputStr" else inputStr
+            else -> inputStr = if (inputStr == "0") k else if (inputStr.length < 10) inputStr + k else inputStr
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            ConverterCategory.entries.forEach { cat ->
+                val selected = category == cat
+                Text(
+                    text = stringResource(cat.titleRes),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) Color(0xFF38BDF8).copy(alpha = 0.2f) else Color(0xFF1E293B))
+                        .clickable {
+                            category = cat
+                            fromIdx = 0
+                            toIdx = 1
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        // Conversion Display
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF131D31))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { fromIdx = (safeFrom + 1) % units.size }
+            ) {
+                Text(
+                    text = units[safeFrom].label,
+                    fontSize = 10.5.sp,
+                    color = Color(0xFF38BDF8),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = inputStr,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF1E293B))
+                    .clickable {
+                        val tmp = safeFrom
+                        fromIdx = safeTo
+                        toIdx = tmp
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SwapVert,
+                    contentDescription = stringResource(R.string.mini_conv_swap),
+                    tint = Color(0xFF38BDF8),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { toIdx = (safeTo + 1) % units.size },
+                horizontalAlignment = Alignment.End
+            ) {
+                Text(
+                    text = units[safeTo].label,
+                    fontSize = 10.5.sp,
+                    color = Color(0xFF34D399),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = outputText,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = Color(0xFF34D399),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // Compact Numeric Pad
+        val rows = listOf(
+            listOf("7", "8", "9", "DEL"),
+            listOf("4", "5", "6", "C"),
+            listOf("1", "2", "3", "±"),
+            listOf("0", ".", "00")
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            rows.forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    row.forEach { key ->
+                        val bg = when (key) {
+                            "C", "DEL" -> Color(0xFF334155)
+                            "±" -> Color(0xFF1E3A8A)
+                            else -> Color(0xFF1E293B)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(if (key == "0") 2f else 1f)
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(bg)
+                                .clickable { onKey(key) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = key,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniCounterBody(
+    counterValue: Int,
+    counterTarget: Int,
+    hapticEnabled: Boolean,
+    onCounterChange: (Int) -> Unit,
+    onTargetChange: (Int) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val targets = listOf(33, 99, 100, 0)
+    val reached = counterTarget > 0 && counterValue >= counterTarget
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Target Selector Chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.mini_counter_target) + ":",
+                fontSize = 10.sp,
+                color = Color(0xFF94A3B8)
+            )
+            targets.forEach { target ->
+                val selected = counterTarget == target
+                Text(
+                    text = if (target == 0) stringResource(R.string.mini_counter_free) else target.toString(),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) Color(0xFF38BDF8).copy(alpha = 0.22f) else Color(0xFF1E293B))
+                        .clickable { onTargetChange(target) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        if (counterTarget > 0) {
+            val pct = (counterValue.toFloat() / counterTarget.toFloat()).coerceIn(0f, 1f)
+            LinearProgressIndicator(
+                progress = { pct },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(CircleShape),
+                color = if (reached) Color(0xFF34D399) else Color(0xFF38BDF8),
+                trackColor = Color(0xFF1E293B)
+            )
+        }
+
+        // Giant Tap-to-Count Card
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-        )
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (reached) Color(0xFF064E3B).copy(alpha = 0.55f) else Color(0xFF131D31))
+                .border(
+                    1.2.dp,
+                    if (reached) Color(0xFF34D399) else Color(0xFF38BDF8).copy(alpha = 0.45f),
+                    RoundedCornerShape(16.dp)
+                )
+                .clickable {
+                    val next = counterValue + 1
+                    onCounterChange(next)
+                    if (hapticEnabled && (counterTarget == 0 || next == counterTarget || next % 33 == 0)) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = counterValue.toString(),
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 36.sp,
+                    color = if (reached) Color(0xFF34D399) else Color.White
+                )
+                Text(
+                    text = if (reached) {
+                        stringResource(R.string.mini_counter_goal_done)
+                    } else {
+                        stringResource(R.string.mini_counter_tap)
+                    },
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (reached) Color(0xFF34D399) else Color(0xFF38BDF8)
+                )
+            }
+        }
+
+        // Quick Controls Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                "-1" to { onCounterChange((counterValue - 1).coerceAtLeast(0)) },
+                "+5" to { onCounterChange(counterValue + 5) },
+                "0" to { onCounterChange(0) }
+            ).forEach { (label, action) ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (label == "0") Color(0xFF7F1D1D).copy(alpha = 0.55f) else Color(0xFF1E293B))
+                        .clickable(onClick = action)
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (label == "0") "Reset" else label,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniChecklistBody(
+    tasks: List<MiniTaskItem>,
+    isKeyboardFocusable: Boolean,
+    onTasksChange: (List<MiniTaskItem>) -> Unit,
+    onRequestKeyboard: () -> Unit
+) {
+    var draftTask by remember { mutableStateOf("") }
+    val requestKbState by rememberUpdatedState(onRequestKeyboard)
+
+    fun submitTask() {
+        val clean = draftTask.trim()
+        if (clean.isNotEmpty()) {
+            val newTask = MiniTaskItem(id = UUID.randomUUID().toString(), text = clean, done = false)
+            onTasksChange(listOf(newTask) + tasks)
+            draftTask = ""
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF1E293B))
+                    .border(
+                        1.dp,
+                        if (isKeyboardFocusable) Color(0xFF34D399) else Color.White.copy(alpha = 0.14f),
+                        RoundedCornerShape(10.dp)
+                    )
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            requestKbState()
+                        }
+                    }
+                    .padding(horizontal = 8.dp, vertical = 7.dp)
+            ) {
+                if (draftTask.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.mini_task_hint),
+                        fontSize = 11.5.sp,
+                        color = Color(0xFF94A3B8),
+                        maxLines = 1
+                    )
+                }
+                BasicTextField(
+                    value = draftTask,
+                    onValueChange = { draftTask = it.take(80) },
+                    singleLine = true,
+                    textStyle = TextStyle(fontSize = 12.sp, color = Color.White),
+                    cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submitTask() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { if (it.isFocused) requestKbState() }
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF0EA5E9))
+                    .clickable { submitTask() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.mini_task_add),
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        if (tasks.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.mini_task_empty),
+                    fontSize = 11.5.sp,
+                    color = Color(0xFF94A3B8)
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+                contentPadding = PaddingValues(vertical = 2.dp)
+            ) {
+                items(tasks, key = { it.id }) { task ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF131D31))
+                            .clickable {
+                                onTasksChange(tasks.map { if (it.id == task.id) it.copy(done = !it.done) else it })
+                            }
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (task.done) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                            contentDescription = null,
+                            tint = if (task.done) Color(0xFF34D399) else Color(0xFF38BDF8),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = task.text,
+                            fontSize = 12.sp,
+                            color = if (task.done) Color(0xFF64748B) else Color.White,
+                            textDecoration = if (task.done) TextDecoration.LineThrough else null,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            tint = Color(0xFFFB7185),
+                            modifier = Modifier
+                                .size(15.dp)
+                                .clickable {
+                                    onTasksChange(tasks.filterNot { it.id == task.id })
+                                }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (tasks.any { it.done }) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color(0xFF1E293B))
+                    .clickable { onTasksChange(tasks.filterNot { it.done }) }
+                    .padding(vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.mini_task_clear_done),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFFDA4AF)
+                )
+            }
+        }
     }
 }
 

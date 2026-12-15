@@ -268,15 +268,47 @@
     <!-- Simultaneous Floating Mini-Windows -->
     <string name="section_mini_apps">نوافذ عائمة مصغرة فورية</string>
     <string name="mini_apps_desc">يفتح نوافذ مصغرة حقيقية فوق أي تطبيق في نفس الوقت مع السحب وتغيير الحجم.</string>
-    <string name="mini_app_calc">الآلة الحاسبة</string>
-    <string name="mini_app_notes">ملاحظة عائمة</string>
-    <string name="mini_app_browser">متصفح مصغر</string>
+    <string name="mini_app_calc">الحاسبة</string>
+    <string name="mini_app_notes">ملاحظة</string>
+    <string name="mini_app_browser">متصفح</string>
+    <string name="mini_app_converter">محول وحدات</string>
+    <string name="mini_app_counter">عداد</string>
+    <string name="mini_app_checklist">مهام</string>
+    <string name="mini_window_drag_hint">اسحب من هنا</string>
+    <string name="mini_cd_keyboard">تفعيل أو إيقاف الكيبورد</string>
+    <string name="mini_cd_opacity">تغيير شفافية النافذة</string>
+    <string name="mini_cd_minimize">تصغير إلى فقاعة</string>
+    <string name="mini_cd_close">إغلاق النافذة</string>
     <string name="mini_browser_url_hint">اكتب رابطاً أو ابحث…</string>
+    <string name="mini_browser_crashed">توقف المتصفح مؤقتاً لتوفير الذاكرة</string>
+    <string name="mini_browser_reload">إعادة تحميل</string>
     <string name="mini_note_hint">اكتب ملاحظة سريعة تطفو معك…</string>
     <string name="mini_note_copied">تم نسخ الملاحظة</string>
     <string name="mini_focus_on">الكتابة مفعّلة (اضغط للفصل)</string>
     <string name="mini_focus_off">اضغط أيقونة الكيبورد للكتابة</string>
+    <string name="mini_conv_length">الطول</string>
+    <string name="mini_conv_weight">الوزن</string>
+    <string name="mini_conv_temp">الحرارة</string>
+    <string name="mini_conv_speed">السرعة</string>
+    <string name="mini_conv_data">البيانات</string>
+    <string name="mini_conv_swap">تبديل</string>
+    <string name="mini_counter_target">الهدف</string>
+    <string name="mini_counter_free">حر</string>
+    <string name="mini_counter_tap">اضغط +1</string>
+    <string name="mini_counter_goal_done">تم بلوغ الهدف!</string>
+    <string name="mini_task_hint">أضف مهمة سريعة…</string>
+    <string name="mini_task_add">إضافة</string>
+    <string name="mini_task_clear_done">مسح المنجز</string>
+    <string name="mini_task_empty">لا توجد مهام حالياً، أضف واحدة بالأعلى!</string>
     <string name="system_freeform_subtitle">التطبيقات الخارجية (وضع النظام Freeform)</string>
+
+    <!-- New Smart Overlay Settings -->
+    <string name="label_pulse_colon">وميض نقطتي الساعة</string>
+    <string name="label_pulse_colon_desc">نبض لطيف لعلامة (:) بين الساعات والدقائق كل ثانية</string>
+    <string name="label_haptic_feedback">اهتزاز التفاعل (Haptic)</string>
+    <string name="label_haptic_feedback_desc">اهتزاز خفيف عند الضغط المطول والمؤقت والوصول لهدف العداد</string>
+    <string name="label_auto_hide_landscape">إخفاء تلقائي بالوضع الأفقي</string>
+    <string name="label_auto_hide_landscape_desc">يخفي الساعة العائمة تلقائياً أثناء الفيديو والألعاب بالعرض</string>
 
     <!-- Overlay Fast Settings Grid -->
     <string name="qs_panel_title">أدوات التعديل السريع</string>

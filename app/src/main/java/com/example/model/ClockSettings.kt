@@ -77,8 +77,17 @@ enum class FloatingWidgetMode {
 enum class MiniAppType {
     CALCULATOR,
     STICKY_NOTE,
-    MINI_BROWSER
+    MINI_BROWSER,
+    UNIT_CONVERTER,
+    TALLY_COUNTER,
+    CHECKLIST
 }
+
+data class MiniTaskItem(
+    val id: String,
+    val text: String,
+    val done: Boolean = false
+)
 
 data class UserCustomTheme(
     val id: String,
@@ -141,6 +150,7 @@ data class ClockSettings(
     val clockFontWeight: ClockFontWeight = ClockFontWeight.BOLD,
     val is24Hour: Boolean = true,
     val showSeconds: Boolean = false,
+    val pulseColonEnabled: Boolean = false,
     val showAmPm: Boolean = true,
     val dateDisplayMode: DateDisplayMode = DateDisplayMode.DAY_AND_DATE,
     val showBattery: Boolean = true,
@@ -164,7 +174,12 @@ data class ClockSettings(
     val overallAlpha: Float = 1.0f,
     val ghostModeEnabled: Boolean = false,
     val hourlyChimeEnabled: Boolean = false,
+    val hapticFeedbackEnabled: Boolean = true,
+    val autoHideInLandscape: Boolean = false,
     val quickNoteText: String = "",
+    val miniCounterValue: Int = 0,
+    val miniCounterTarget: Int = 33,
+    val miniTasks: List<MiniTaskItem> = emptyList(),
     val shortcutsEnabled: Boolean = true,
     val launchInFreeformMode: Boolean = true,
     val freeformWindowSize: FreeformWindowSize = FreeformWindowSize.MEDIUM,

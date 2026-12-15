@@ -35,9 +35,12 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SettingsApplications
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -94,6 +97,9 @@ fun SettingsScreen(
     onSetLaunchInFreeformMode: (Boolean) -> Unit,
     onSetGhostModeEnabled: (Boolean) -> Unit,
     onSetHourlyChimeEnabled: (Boolean) -> Unit,
+    onSetPulseColonEnabled: (Boolean) -> Unit,
+    onSetHapticFeedbackEnabled: (Boolean) -> Unit,
+    onSetAutoHideInLandscape: (Boolean) -> Unit,
     onNavigateToAppearance: () -> Unit,
     onSetAutoStartOnBoot: (Boolean) -> Unit,
     onSetSnapToEdge: (Boolean) -> Unit,
@@ -177,6 +183,33 @@ fun SettingsScreen(
                     onCheckedChange = onSetHourlyChimeEnabled,
                     icon = Icons.Rounded.NotificationsActive,
                     testTag = "settings_hourly_chime_switch"
+                )
+
+                HyperToggleRow(
+                    title = stringResource(R.string.label_pulse_colon),
+                    subtitle = stringResource(R.string.label_pulse_colon_desc),
+                    checked = settings.pulseColonEnabled,
+                    onCheckedChange = onSetPulseColonEnabled,
+                    icon = Icons.Rounded.Schedule,
+                    testTag = "settings_pulse_colon_switch"
+                )
+
+                HyperToggleRow(
+                    title = stringResource(R.string.label_haptic_feedback),
+                    subtitle = stringResource(R.string.label_haptic_feedback_desc),
+                    checked = settings.hapticFeedbackEnabled,
+                    onCheckedChange = onSetHapticFeedbackEnabled,
+                    icon = Icons.Rounded.Vibration,
+                    testTag = "settings_haptic_switch"
+                )
+
+                HyperToggleRow(
+                    title = stringResource(R.string.label_auto_hide_landscape),
+                    subtitle = stringResource(R.string.label_auto_hide_landscape_desc),
+                    checked = settings.autoHideInLandscape,
+                    onCheckedChange = onSetAutoHideInLandscape,
+                    icon = Icons.Rounded.ScreenRotation,
+                    testTag = "settings_auto_hide_landscape_switch"
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))

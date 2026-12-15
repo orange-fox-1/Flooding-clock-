@@ -271,12 +271,44 @@
     <string name="mini_app_calc">Calculator</string>
     <string name="mini_app_notes">Sticky Note</string>
     <string name="mini_app_browser">Mini Browser</string>
+    <string name="mini_app_converter">Converter</string>
+    <string name="mini_app_counter">Counter</string>
+    <string name="mini_app_checklist">Checklist</string>
+    <string name="mini_window_drag_hint">Drag here</string>
+    <string name="mini_cd_keyboard">Toggle keyboard input</string>
+    <string name="mini_cd_opacity">Cycle window opacity</string>
+    <string name="mini_cd_minimize">Minimize to floating bubble</string>
+    <string name="mini_cd_close">Close mini window</string>
     <string name="mini_browser_url_hint">Enter URL or search…</string>
+    <string name="mini_browser_crashed">Browser paused to save memory</string>
+    <string name="mini_browser_reload">Reload Page</string>
     <string name="mini_note_hint">Write a quick floating note…</string>
     <string name="mini_note_copied">Note copied</string>
     <string name="mini_focus_on">Keyboard active (tap to release)</string>
     <string name="mini_focus_off">Tap keyboard icon to type</string>
+    <string name="mini_conv_length">Length</string>
+    <string name="mini_conv_weight">Weight</string>
+    <string name="mini_conv_temp">Temp</string>
+    <string name="mini_conv_speed">Speed</string>
+    <string name="mini_conv_data">Data</string>
+    <string name="mini_conv_swap">Swap</string>
+    <string name="mini_counter_target">Goal</string>
+    <string name="mini_counter_free">Free</string>
+    <string name="mini_counter_tap">TAP +1</string>
+    <string name="mini_counter_goal_done">Goal reached!</string>
+    <string name="mini_task_hint">Add quick task…</string>
+    <string name="mini_task_add">Add</string>
+    <string name="mini_task_clear_done">Clear done</string>
+    <string name="mini_task_empty">No tasks yet. Add one above!</string>
     <string name="system_freeform_subtitle">External Apps (OS Freeform Mode)</string>
+
+    <!-- New Smart Overlay Settings -->
+    <string name="label_pulse_colon">Blinking Clock Colon</string>
+    <string name="label_pulse_colon_desc">Pulses the time separator dots every second</string>
+    <string name="label_haptic_feedback">Haptic Touch Feedback</string>
+    <string name="label_haptic_feedback_desc">Subtle vibration on long-press, timers, and tally goals</string>
+    <string name="label_auto_hide_landscape">Auto-Hide in Landscape</string>
+    <string name="label_auto_hide_landscape_desc">Hides the floating clock during full-screen landscape videos &amp; games</string>
 
     <!-- Overlay Fast Settings Grid -->
     <string name="qs_panel_title">Fast Clock Controls</string>

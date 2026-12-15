@@ -6,8 +6,8 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.view.MotionEvent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -92,10 +92,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -349,7 +352,9 @@ fun FloatingClockPill(
                 onClick = onClockClick,
                 onLongClick = {
                     if (onClockLongClick != null) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (settings.hapticFeedbackEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
                         onClockLongClick()
                     }
                 }
@@ -477,7 +482,8 @@ fun FloatingClockPill(
                             fontWeight = timeFontWeight,
                             scale = scale,
                             textColor = textColor,
-                            textShadow = textShadow
+                            textShadow = textShadow,
+                            colonDimmed = settings.pulseColonEnabled && ((currentTimeMillis / 1000L) % 2L == 1L)
                         )
                     }
 
@@ -559,7 +565,8 @@ fun FloatingClockPill(
                         fontWeight = timeFontWeight,
                         scale = scale,
                         textColor = textColor,
-                        textShadow = textShadow
+                        textShadow = textShadow,
+                        colonDimmed = settings.pulseColonEnabled && ((currentTimeMillis / 1000L) % 2L == 1L)
                     )
 
                     if (hasSecondaryInfo) {
@@ -615,12 +622,13 @@ fun FloatingClockPill(
         AnimatedVisibility(
             visible = quickEditExpanded,
             enter = expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium
-                )
-            ) + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                expandFrom = Alignment.Top
+            ) + fadeIn(animationSpec = tween(durationMillis = 150)),
+            exit = shrinkVertically(
+                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Top
+            ) + fadeOut(animationSpec = tween(durationMillis = 110))
         ) {
             val panelShape = RoundedCornerShape(20.dp)
             Column(
@@ -883,12 +891,13 @@ fun FloatingClockPill(
         AnimatedVisibility(
             visible = !isTimerMode && settings.shortcutsEnabled && shortcutsExpanded && settings.shortcuts.isNotEmpty(),
             enter = expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium
-                )
-            ) + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                expandFrom = Alignment.Top
+            ) + fadeIn(animationSpec = tween(durationMillis = 140)),
+            exit = shrinkVertically(
+                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Top
+            ) + fadeOut(animationSpec = tween(durationMillis = 110))
         ) {
             val barShape = RoundedCornerShape(18.dp)
             val barBg = if (settings.transparentBackground) {
@@ -975,11 +984,25 @@ private fun TimeRow(
     fontWeight: FontWeight,
     scale: Float,
     textColor: Color,
-    textShadow: Shadow
+    textShadow: Shadow,
+    colonDimmed: Boolean = false
 ) {
+    val displayTime = remember(formattedTime, colonDimmed, textColor) {
+        buildAnnotatedString {
+            formattedTime.forEach { ch ->
+                if (ch == ':' && colonDimmed) {
+                    withStyle(SpanStyle(color = textColor.copy(alpha = 0.22f))) {
+                        append(ch)
+                    }
+                } else {
+                    append(ch)
+                }
+            }
+        }
+    }
     Row(verticalAlignment = Alignment.Bottom) {
         Text(
-            text = formattedTime,
+            text = displayTime,
             style = TextStyle(
                 fontFamily = fontFamily,
                 fontWeight = fontWeight,

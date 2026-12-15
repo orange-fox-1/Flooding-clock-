@@ -248,6 +248,18 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsRepository.setHourlyChimeEnabled(enabled) }
     }
 
+    fun setPulseColonEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setPulseColonEnabled(enabled) }
+    }
+
+    fun setHapticFeedbackEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHapticFeedbackEnabled(enabled) }
+    }
+
+    fun setAutoHideInLandscape(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoHideInLandscape(enabled) }
+    }
+
     fun openMiniApp(appType: MiniAppType): Boolean {
         if (!PermissionUtils.canDrawOverlays(appContext)) {
             _hasOverlayPermission.value = false

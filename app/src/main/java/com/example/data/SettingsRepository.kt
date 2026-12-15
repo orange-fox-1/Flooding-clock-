@@ -20,6 +20,7 @@ import com.example.model.ClockShape
 import com.example.model.ClockVisualTheme
 import com.example.model.DateDisplayMode
 import com.example.model.FreeformWindowSize
+import com.example.model.MiniTaskItem
 import com.example.model.ShortcutApp
 import com.example.model.ShortcutIconShape
 import com.example.model.UserCustomTheme
@@ -78,7 +79,13 @@ class SettingsRepository private constructor(private val context: Context) {
         val OVERALL_ALPHA = floatPreferencesKey("overall_alpha")
         val GHOST_MODE_ENABLED = booleanPreferencesKey("ghost_mode_enabled")
         val HOURLY_CHIME_ENABLED = booleanPreferencesKey("hourly_chime_enabled")
+        val PULSE_COLON_ENABLED = booleanPreferencesKey("pulse_colon_enabled")
+        val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
+        val AUTO_HIDE_LANDSCAPE = booleanPreferencesKey("auto_hide_landscape")
         val QUICK_NOTE_TEXT = stringPreferencesKey("quick_note_text")
+        val MINI_COUNTER_VALUE = intPreferencesKey("mini_counter_value")
+        val MINI_COUNTER_TARGET = intPreferencesKey("mini_counter_target")
+        val MINI_TASKS_JSON = stringPreferencesKey("mini_tasks_json")
         val SHORTCUTS_ENABLED = booleanPreferencesKey("shortcuts_enabled")
         val LAUNCH_FREEFORM = booleanPreferencesKey("launch_freeform")
         val FREEFORM_WINDOW_SIZE = stringPreferencesKey("freeform_window_size")
@@ -128,6 +135,7 @@ class SettingsRepository private constructor(private val context: Context) {
                 clockFontWeight = parseEnum(prefs[Keys.CLOCK_FONT_WEIGHT], ClockFontWeight.BOLD),
                 is24Hour = prefs[Keys.IS_24_HOUR] ?: true,
                 showSeconds = prefs[Keys.SHOW_SECONDS] ?: false,
+                pulseColonEnabled = prefs[Keys.PULSE_COLON_ENABLED] ?: false,
                 showAmPm = prefs[Keys.SHOW_AM_PM] ?: true,
                 dateDisplayMode = dateMode,
                 showBattery = prefs[Keys.SHOW_BATTERY] ?: true,
@@ -151,7 +159,12 @@ class SettingsRepository private constructor(private val context: Context) {
                 overallAlpha = (prefs[Keys.OVERALL_ALPHA] ?: 1.0f).coerceIn(0.25f, 1.0f),
                 ghostModeEnabled = prefs[Keys.GHOST_MODE_ENABLED] ?: false,
                 hourlyChimeEnabled = prefs[Keys.HOURLY_CHIME_ENABLED] ?: false,
+                hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true,
+                autoHideInLandscape = prefs[Keys.AUTO_HIDE_LANDSCAPE] ?: false,
                 quickNoteText = prefs[Keys.QUICK_NOTE_TEXT] ?: "",
+                miniCounterValue = (prefs[Keys.MINI_COUNTER_VALUE] ?: 0).coerceAtLeast(0),
+                miniCounterTarget = (prefs[Keys.MINI_COUNTER_TARGET] ?: 33).coerceAtLeast(0),
+                miniTasks = decodeMiniTasks(prefs[Keys.MINI_TASKS_JSON]),
                 shortcutsEnabled = prefs[Keys.SHORTCUTS_ENABLED] ?: true,
                 launchInFreeformMode = prefs[Keys.LAUNCH_FREEFORM] ?: true,
                 freeformWindowSize = parseEnum(prefs[Keys.FREEFORM_WINDOW_SIZE], FreeformWindowSize.MEDIUM),
@@ -336,8 +349,32 @@ class SettingsRepository private constructor(private val context: Context) {
         context.floatingClockDataStore.edit { it[Keys.HOURLY_CHIME_ENABLED] = enabled }
     }
 
+    suspend fun setPulseColonEnabled(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.PULSE_COLON_ENABLED] = enabled }
+    }
+
+    suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.HAPTIC_FEEDBACK_ENABLED] = enabled }
+    }
+
+    suspend fun setAutoHideInLandscape(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.AUTO_HIDE_LANDSCAPE] = enabled }
+    }
+
     suspend fun setQuickNoteText(text: String) {
         context.floatingClockDataStore.edit { it[Keys.QUICK_NOTE_TEXT] = text.take(2000) }
+    }
+
+    suspend fun setMiniCounterValue(value: Int) {
+        context.floatingClockDataStore.edit { it[Keys.MINI_COUNTER_VALUE] = value.coerceAtLeast(0) }
+    }
+
+    suspend fun setMiniCounterTarget(target: Int) {
+        context.floatingClockDataStore.edit { it[Keys.MINI_COUNTER_TARGET] = target.coerceAtLeast(0) }
+    }
+
+    suspend fun setMiniTasks(tasks: List<MiniTaskItem>) {
+        context.floatingClockDataStore.edit { it[Keys.MINI_TASKS_JSON] = encodeMiniTasks(tasks) }
     }
 
     suspend fun setShortcutsEnabled(enabled: Boolean) {
@@ -687,6 +724,9 @@ class SettingsRepository private constructor(private val context: Context) {
             prefs[Keys.OVERALL_ALPHA] = 1.0f
             prefs[Keys.GHOST_MODE_ENABLED] = false
             prefs[Keys.HOURLY_CHIME_ENABLED] = false
+            prefs[Keys.PULSE_COLON_ENABLED] = false
+            prefs[Keys.HAPTIC_FEEDBACK_ENABLED] = true
+            prefs[Keys.AUTO_HIDE_LANDSCAPE] = false
             prefs[Keys.SHORTCUTS_ENABLED] = true
             prefs[Keys.LAUNCH_FREEFORM] = true
             prefs[Keys.FREEFORM_WINDOW_SIZE] = FreeformWindowSize.MEDIUM.name
@@ -845,6 +885,38 @@ class SettingsRepository private constructor(private val context: Context) {
                                 } ?: DateDisplayMode.DAY_AND_DATE
                             )
                         )
+                    }
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+
+        internal fun encodeMiniTasks(tasks: List<MiniTaskItem>): String {
+            val array = JSONArray()
+            tasks.forEach { task ->
+                val obj = JSONObject().apply {
+                    put("id", task.id)
+                    put("text", task.text)
+                    put("done", task.done)
+                }
+                array.put(obj)
+            }
+            return array.toString()
+        }
+
+        internal fun decodeMiniTasks(raw: String?): List<MiniTaskItem> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return try {
+                val array = JSONArray(raw)
+                buildList(array.length()) {
+                    for (i in 0 until array.length()) {
+                        val obj = array.optJSONObject(i) ?: continue
+                        val id = obj.optString("id")
+                        val text = obj.optString("text")
+                        if (id.isNotBlank() && text.isNotBlank()) {
+                            add(MiniTaskItem(id = id, text = text, done = obj.optBoolean("done", false)))
+                        }
                     }
                 }
             } catch (_: Exception) {

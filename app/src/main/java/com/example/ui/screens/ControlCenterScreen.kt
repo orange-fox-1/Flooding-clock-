@@ -90,6 +90,8 @@ import com.example.ui.components.LivePreviewStage
 import com.example.ui.components.ThemePreviewCard
 import com.example.ui.components.clockFontFamilyFor
 import com.example.ui.components.clockShapeFor
+import com.example.ui.components.miniAppIconFor
+import com.example.ui.components.miniAppTitleRes
 import com.example.ui.components.toSafeBitmap
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusEmerald
@@ -411,44 +413,51 @@ private fun FreeformHubCard(
         )
         Spacer(modifier = Modifier.height(10.dp))
 
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val miniApps = listOf(
-                Triple(MiniAppType.CALCULATOR, Icons.Rounded.Calculate, R.string.mini_app_calc),
-                Triple(MiniAppType.STICKY_NOTE, Icons.Rounded.EditNote, R.string.mini_app_notes),
-                Triple(MiniAppType.MINI_BROWSER, Icons.Rounded.Language, R.string.mini_app_browser)
-            )
-            miniApps.forEach { (appType, icon, labelRes) ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onOpenMiniApp(appType) }
-                        .testTag("launch_mini_${appType.name.lowercase()}")
+            MiniAppType.entries.chunked(3).forEach { rowApps ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = stringResource(labelRes),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = stringResource(labelRes),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    rowApps.forEach { appType ->
+                        val icon = miniAppIconFor(appType)
+                        val labelRes = miniAppTitleRes(appType)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { onOpenMiniApp(appType) }
+                                .testTag("launch_mini_${appType.name.lowercase()}")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = stringResource(labelRes),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    repeat(3 - rowApps.size) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
