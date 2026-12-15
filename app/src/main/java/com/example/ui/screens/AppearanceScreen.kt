@@ -40,6 +40,8 @@ import androidx.compose.material.icons.rounded.HorizontalRule
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -122,6 +124,8 @@ fun AppearanceScreen(
     onSetShowAmPm: (Boolean) -> Unit,
     onSetDateDisplayMode: (DateDisplayMode) -> Unit,
     onSetShowBattery: (Boolean) -> Unit,
+    onSetShowFps: (Boolean) -> Unit,
+    onSetShowNetSpeed: (Boolean) -> Unit = {},
     onSetShowDivider: (Boolean) -> Unit,
     onSetShowExpandArrow: (Boolean) -> Unit,
     onSetShowBorder: (Boolean) -> Unit,
@@ -344,6 +348,8 @@ fun AppearanceScreen(
                             onSetDateDisplayMode = onSetDateDisplayMode,
                             onSetShowSeconds = onSetShowSeconds,
                             onSetShowBattery = onSetShowBattery,
+                            onSetShowFps = onSetShowFps,
+                            onSetShowNetSpeed = onSetShowNetSpeed,
                             onSetShowAmPm = onSetShowAmPm,
                             onSetShowDivider = onSetShowDivider,
                             onSetShowExpandArrow = onSetShowExpandArrow,
@@ -883,6 +889,8 @@ private fun ElementsVisibilityCard(
     onSetDateDisplayMode: (DateDisplayMode) -> Unit,
     onSetShowSeconds: (Boolean) -> Unit,
     onSetShowBattery: (Boolean) -> Unit,
+    onSetShowFps: (Boolean) -> Unit,
+    onSetShowNetSpeed: (Boolean) -> Unit,
     onSetShowAmPm: (Boolean) -> Unit,
     onSetShowDivider: (Boolean) -> Unit,
     onSetShowExpandArrow: (Boolean) -> Unit,
@@ -968,6 +976,24 @@ private fun ElementsVisibilityCard(
             onCheckedChange = onSetShowBattery,
             icon = Icons.Rounded.BatteryChargingFull,
             testTag = "show_battery_switch"
+        )
+
+        HyperToggleRow(
+            title = stringResource(R.string.label_show_fps),
+            subtitle = stringResource(R.string.label_show_fps_desc),
+            checked = settings.showFps,
+            onCheckedChange = onSetShowFps,
+            icon = Icons.Rounded.Speed,
+            testTag = "show_fps_switch"
+        )
+
+        HyperToggleRow(
+            title = stringResource(R.string.label_show_net_speed),
+            subtitle = stringResource(R.string.label_show_net_speed_desc),
+            checked = settings.showNetSpeed,
+            onCheckedChange = onSetShowNetSpeed,
+            icon = Icons.Rounded.SwapVert,
+            testTag = "appearance_show_net_speed_switch"
         )
 
         if (!settings.is24Hour) {

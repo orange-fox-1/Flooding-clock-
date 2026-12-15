@@ -103,6 +103,8 @@
     <string name="label_show_seconds_desc">Updates every second instead of every minute</string>
     <string name="label_show_battery">Show Battery (%)</string>
     <string name="label_show_battery_desc">Displays live battery level and charging icon on the clock</string>
+    <string name="label_show_fps">Show Live FPS on Clock</string>
+    <string name="label_show_fps_desc">Displays real-time frame rate (FPS) beside the battery indicator</string>
     <string name="label_show_date_toggle">Show Date &amp; Day</string>
     <string name="label_show_date_toggle_desc">Quickly show or remove the date from the floating clock</string>
     <string name="label_show_ampm">Show AM / PM</string>
@@ -235,6 +237,7 @@
     <string name="freeform_size_large">Large</string>
     <string name="freeform_quick_launch_hint">Tap an app to launch in a floating window:</string>
     <string name="action_pick_freeform_apps">Choose Apps for Freeform</string>
+    <string name="action_open_freeform_drawer">Floating App Drawer</string>
     <string name="freeform_os_hint">To open apps as a miniature window on this device, turn on \"Enable freeform windows\" in Developer Options.</string>
     <string name="action_enable_freeform_os">Open Developer Options</string>
 
@@ -268,18 +271,34 @@
     <!-- Simultaneous Floating Mini-Windows -->
     <string name="section_mini_apps">Instant Floating Mini-Windows</string>
     <string name="mini_apps_desc">Opens real miniature resizable windows above any app right now—no OS setup needed.</string>
+    <string name="notif_listener_label">Floating Clock Message Reader</string>
+    <string name="accessibility_screen_translate_label">Floating Clock Screen Translator</string>
+    <string name="accessibility_screen_translate_desc">Reads visible text on screen only when you tap Translate Screen inside the floating translator.</string>
+
+    <string name="mini_app_freeform">Freeform</string>
     <string name="mini_app_calc">Calculator</string>
     <string name="mini_app_notes">Sticky Note</string>
     <string name="mini_app_browser">Mini Browser</string>
     <string name="mini_app_converter">Converter</string>
-    <string name="mini_app_counter">Counter</string>
     <string name="mini_app_checklist">Checklist</string>
+    <string name="mini_app_translate">Translate</string>
+    <string name="mini_app_messages">Messages</string>
+    <string name="mini_app_fps">FPS Meter</string>
+    <string name="mini_app_crosshair">Crosshair</string>
+    <string name="mini_app_clipboard">Clipboard</string>
+    <string name="mini_freeform_search_hint">Search apps to float…</string>
+    <string name="mini_freeform_xiaomi_perm_hint">Allow \"Display pop-up windows while running in background\" so Freeform apps launch from any screen.</string>
     <string name="mini_window_drag_hint">Drag here</string>
     <string name="mini_cd_keyboard">Toggle keyboard input</string>
     <string name="mini_cd_opacity">Cycle window opacity</string>
     <string name="mini_cd_minimize">Minimize to floating bubble</string>
     <string name="mini_cd_close">Close mini window</string>
-    <string name="mini_browser_url_hint">Enter URL or search…</string>
+    <string name="mini_browser_url_hint">Search Google or type URL…</string>
+    <string name="mini_browser_search_go">Go</string>
+    <string name="mini_browser_home_title">Quick Browser</string>
+    <string name="mini_browser_home_sub">Search the web, open quick apps, or translate pages inline</string>
+    <string name="mini_browser_recent">Recent</string>
+    <string name="mini_browser_url_copied">Link copied</string>
     <string name="mini_browser_crashed">Browser paused to save memory</string>
     <string name="mini_browser_reload">Reload Page</string>
     <string name="mini_note_hint">Write a quick floating note…</string>
@@ -292,15 +311,85 @@
     <string name="mini_conv_speed">Speed</string>
     <string name="mini_conv_data">Data</string>
     <string name="mini_conv_swap">Swap</string>
-    <string name="mini_counter_target">Goal</string>
-    <string name="mini_counter_free">Free</string>
-    <string name="mini_counter_tap">TAP +1</string>
-    <string name="mini_counter_goal_done">Goal reached!</string>
     <string name="mini_task_hint">Add quick task…</string>
     <string name="mini_task_add">Add</string>
     <string name="mini_task_clear_done">Clear done</string>
     <string name="mini_task_empty">No tasks yet. Add one above!</string>
+    <string name="mini_translate_screen_btn">Translate Screen</string>
+    <string name="mini_translate_paste">Paste</string>
+    <string name="mini_translate_input_hint">Type or capture screen text…</string>
+    <string name="mini_translate_perm_prompt">Enable Screen Translator accessibility service to translate text directly from any app.</string>
+    <string name="mini_translate_enable_btn">Enable</string>
+    <string name="mini_translate_screen_blocks">On screen:</string>
+    <string name="mini_translate_no_screen_text">No readable text detected on screen</string>
+    <string name="mini_translate_clipboard_empty">Clipboard is empty</string>
+    <string name="mini_translate_copied">Translation copied</string>
+    <string name="mini_translate_error">Translation unavailable. Check connection.</string>
+    <string name="mini_translate_retry">Retry</string>
+    <string name="mini_translate_output_hint">Translation appears here automatically…</string>
+    <string name="mini_msg_auto_translate">Auto Translate</string>
+    <string name="mini_msg_auto_speak">Auto Read</string>
+    <string name="mini_msg_stop_speak">Stop reading</string>
+    <string name="mini_msg_clear">Clear messages</string>
+    <string name="mini_msg_perm_title">Notification Access Required</string>
+    <string name="mini_msg_perm_desc">Grant notification access so the floating reader can display and speak incoming messages.</string>
+    <string name="mini_msg_enable_btn">Enable Access</string>
+    <string name="mini_msg_empty">Waiting for incoming messages and notifications…</string>
+    <string name="mini_msg_speak">Speak</string>
+    <string name="mini_msg_copy">Copy</string>
+    <string name="mini_msg_copied">Message copied</string>
+    <string name="mini_fps_pin_clock">Show FPS beside Clock Battery</string>
+    <string name="mini_fps_reset">Reset FPS stats</string>
+    <string name="mini_fps_min">MIN</string>
+    <string name="mini_fps_avg">AVG</string>
+    <string name="mini_fps_max">MAX</string>
+    <string name="mini_fps_hot">Warm</string>
+    <string name="mini_fps_cool">Cool</string>
     <string name="system_freeform_subtitle">External Apps (OS Freeform Mode)</string>
+
+    <!-- Crosshair & Clipboard Mini-Apps -->
+    <string name="crosshair_enable_label">Center Screen Crosshair</string>
+    <string name="crosshair_enable_desc">Pass-through aim reticle centered for gaming</string>
+    <string name="crosshair_style_label">Reticle Style</string>
+    <string name="crosshair_color_label">Color</string>
+    <string name="crosshair_size_label">Size: %1$d dp</string>
+    <string name="crosshair_stroke_label">Thickness</string>
+    <string name="crosshair_alpha_label">Opacity: %1$d%%</string>
+    <string name="clipboard_capture_btn">Capture Clipboard</string>
+    <string name="clipboard_clear_btn">Clear Unpinned</string>
+    <string name="clipboard_empty">No saved clips yet. Copy any text or tap Capture.</string>
+    <string name="clipboard_translate_btn">Translate</string>
+    <string name="clipboard_copied_msg">Copied to clipboard</string>
+
+    <!-- Dynamic Island, Net Speed & Prayer Times -->
+    <string name="label_dynamic_island">Dynamic Island Alerts</string>
+    <string name="label_dynamic_island_desc">Expands the floating clock with an auto-translated notification pill</string>
+    <string name="island_open_freeform">Open</string>
+    <string name="label_show_net_speed">Show Live Internet Speed</string>
+    <string name="label_show_net_speed_desc">Displays live KB/s or MB/s traffic beside Battery</string>
+
+    <string name="section_prayer_times">Prayer Times &amp; Pre-Alert</string>
+    <string name="prayer_enable_title">Show Prayer Alert on Clock</string>
+    <string name="prayer_enable_desc">Appears on the floating clock before prayer by your chosen duration</string>
+    <string name="prayer_lead_label">Show before prayer by</string>
+    <string name="prayer_lead_value">%1$d min</string>
+    <string name="prayer_always_next_title">Always Show Next Prayer</string>
+    <string name="prayer_always_next_desc">Keep next prayer visible at all times instead of only within your alert window</string>
+    <string name="prayer_method_label">Calculation Method</string>
+    <string name="prayer_method_egypt">Egyptian</string>
+    <string name="prayer_method_makkah">Umm al-Qura</string>
+    <string name="prayer_method_mwl">World League</string>
+    <string name="prayer_method_isna">ISNA</string>
+    <string name="prayer_detect_location">Detect Location</string>
+    <string name="prayer_location_label">City: %1$s</string>
+    <string name="prayer_location_updated">Location updated: %1$s</string>
+    <string name="prayer_location_fallback">Using timezone estimate (%1$s)</string>
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_dhuhr">Dhuhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isha</string>
+    <string name="prayer_in_minutes">in %1$dm</string>
 
     <!-- New Smart Overlay Settings -->
     <string name="label_pulse_colon">Blinking Clock Colon</string>
@@ -322,12 +411,28 @@
     <string name="qs_ghost">Ghost</string>
     <string name="qs_seconds">Seconds</string>
     <string name="qs_mini">Mini App</string>
+    <string name="qs_freeform">Freeform</string>
     <string name="qs_stopwatch">Timer</string>
     <string name="qs_focus">Focus</string>
+    <string name="qs_fps">FPS</string>
+    <string name="qs_net">Net</string>
+    <string name="qs_crosshair">Aim</string>
+    <string name="qs_prayer">Prayer</string>
     <string name="qs_lock">Lock</string>
     <string name="qs_studio">Studio</string>
     <string name="qs_hide">Hide</string>
     <string name="qs_done">Done</string>
+    <string name="qs_edit">Edit</string>
+    <string name="qs_reset">Reset</string>
+    <string name="qs_active_edit_hint">Tap to remove:</string>
+    <string name="qs_add_section_hint">Tap to add:</string>
+    <string name="qs_empty_hint">No controls shown. Tap Edit to add.</string>
+    <string name="section_customize_qs">Customize Fast Clock Controls</string>
+    <string name="customize_qs_desc">Add, remove, or reorder the buttons shown when you long-press the floating clock.</string>
+    <string name="customize_qs_active">Shown on Fast Panel (%1$d)</string>
+    <string name="customize_qs_available">Available to Add (%1$d)</string>
+    <string name="customize_qs_all_added">All controls are already shown</string>
+    <string name="customize_qs_reset">Reset Defaults</string>
 
     <!-- Feedback -->
     <string name="msg_position_reset">Clock position centered</string>

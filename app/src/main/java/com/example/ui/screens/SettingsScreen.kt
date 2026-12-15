@@ -22,14 +22,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dock
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
@@ -38,9 +43,13 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SettingsApplications
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -74,14 +83,19 @@ import com.example.model.AppThemeMode
 import com.example.model.ClockSettings
 import com.example.model.ClockVisualTheme
 import com.example.model.DateDisplayMode
+import com.example.model.QuickControlAction
 import com.example.model.UserCustomTheme
 import com.example.ui.components.ClockThemeCatalog
 import com.example.ui.components.HyperCard
 import com.example.ui.components.HyperSectionTitle
+import com.example.ui.components.HyperSliderRow
 import com.example.ui.components.HyperToggleRow
 import com.example.ui.components.ThemePreviewCard
 import com.example.ui.components.clockFontFamilyFor
 import com.example.ui.components.clockShapeFor
+import com.example.ui.components.quickControlIcon
+import com.example.ui.components.quickControlLabelRes
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -93,6 +107,15 @@ fun SettingsScreen(
     onSetPositionLocked: (Boolean) -> Unit,
     onSetShowSeconds: (Boolean) -> Unit,
     onSetShowBattery: (Boolean) -> Unit,
+    onSetShowFps: (Boolean) -> Unit,
+    onSetShowNetSpeed: (Boolean) -> Unit = {},
+    onSetDynamicIslandEnabled: (Boolean) -> Unit = {},
+    onSetPrayerReminderEnabled: (Boolean) -> Unit = {},
+    onSetPrayerLeadMinutes: (Int) -> Unit = {},
+    onAddQuickControl: (QuickControlAction) -> Unit = {},
+    onRemoveQuickControl: (QuickControlAction) -> Unit = {},
+    onMoveQuickControl: (Int, Int) -> Unit = { _, _ -> },
+    onResetQuickControls: () -> Unit = {},
     onSetShowDate: (Boolean) -> Unit,
     onSetLaunchInFreeformMode: (Boolean) -> Unit,
     onSetGhostModeEnabled: (Boolean) -> Unit,
@@ -148,6 +171,53 @@ fun SettingsScreen(
                     icon = Icons.Rounded.BatteryChargingFull,
                     testTag = "settings_show_battery_switch"
                 )
+
+                HyperToggleRow(
+                    title = stringResource(R.string.label_show_fps),
+                    subtitle = stringResource(R.string.label_show_fps_desc),
+                    checked = settings.showFps,
+                    onCheckedChange = onSetShowFps,
+                    icon = Icons.Rounded.Speed,
+                    testTag = "settings_show_fps_switch"
+                )
+
+                HyperToggleRow(
+                    title = stringResource(R.string.label_show_net_speed),
+                    subtitle = stringResource(R.string.label_show_net_speed_desc),
+                    checked = settings.showNetSpeed,
+                    onCheckedChange = onSetShowNetSpeed,
+                    icon = Icons.Rounded.SwapVert,
+                    testTag = "settings_show_net_speed_switch"
+                )
+
+                HyperToggleRow(
+                    title = stringResource(R.string.label_dynamic_island),
+                    subtitle = stringResource(R.string.label_dynamic_island_desc),
+                    checked = settings.dynamicIslandEnabled,
+                    onCheckedChange = onSetDynamicIslandEnabled,
+                    icon = Icons.Rounded.Translate,
+                    testTag = "settings_dynamic_island_switch"
+                )
+
+                HyperToggleRow(
+                    title = stringResource(R.string.prayer_enable_title),
+                    subtitle = stringResource(R.string.prayer_enable_desc),
+                    checked = settings.prayerReminderEnabled,
+                    onCheckedChange = onSetPrayerReminderEnabled,
+                    icon = Icons.Rounded.NightsStay,
+                    testTag = "settings_prayer_switch"
+                )
+
+                if (settings.prayerReminderEnabled) {
+                    HyperSliderRow(
+                        label = stringResource(R.string.prayer_lead_label),
+                        valueText = stringResource(R.string.prayer_lead_value, settings.prayerLeadMinutes),
+                        value = settings.prayerLeadMinutes.toFloat(),
+                        valueRange = 1f..90f,
+                        onValueChange = { onSetPrayerLeadMinutes(it.roundToInt()) },
+                        testTag = "settings_prayer_lead_slider"
+                    )
+                }
 
                 HyperToggleRow(
                     title = stringResource(R.string.label_show_date_toggle),
@@ -230,6 +300,16 @@ fun SettingsScreen(
                     Text(stringResource(R.string.action_customize_shape_colors))
                 }
             }
+        }
+
+        item {
+            CustomizeFastControlsCard(
+                settings = settings,
+                onAddQuickControl = onAddQuickControl,
+                onRemoveQuickControl = onRemoveQuickControl,
+                onMoveQuickControl = onMoveQuickControl,
+                onResetQuickControls = onResetQuickControls
+            )
         }
 
         item {
@@ -514,5 +594,228 @@ fun SettingsScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun CustomizeFastControlsCard(
+    settings: ClockSettings,
+    onAddQuickControl: (QuickControlAction) -> Unit,
+    onRemoveQuickControl: (QuickControlAction) -> Unit,
+    onMoveQuickControl: (Int, Int) -> Unit,
+    onResetQuickControls: () -> Unit
+) {
+    val activeControls = settings.quickControls
+    val availableControls = remember(activeControls) {
+        QuickControlAction.entries.filterNot { it in activeControls }
+    }
+
+    HyperCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                HyperSectionTitle(
+                    title = stringResource(R.string.section_customize_qs),
+                    icon = Icons.Rounded.Widgets
+                )
+            }
+            TextButton(
+                onClick = onResetQuickControls,
+                modifier = Modifier.testTag("reset_quick_controls_button")
+            ) {
+                Text(stringResource(R.string.customize_qs_reset), maxLines = 1)
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.customize_qs_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = stringResource(R.string.customize_qs_active, activeControls.size),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+
+        if (activeControls.isEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.qs_empty_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                activeControls.forEachIndexed { index, action ->
+                    val label = stringResource(quickControlLabelRes(action))
+                    Surface(
+                        shape = RoundedCornerShape(13.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = quickControlIcon(action, settings),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = index > 0) { onMoveQuickControl(index, -1) }
+                                    .testTag("qs_move_up_${action.name.lowercase()}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                                    contentDescription = label,
+                                    tint = if (index > 0) MaterialTheme.colorScheme.onSurfaceVariant
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = index < activeControls.lastIndex) { onMoveQuickControl(index, 1) }
+                                    .testTag("qs_move_down_${action.name.lowercase()}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = label,
+                                    tint = if (index < activeControls.lastIndex) MaterialTheme.colorScheme.onSurfaceVariant
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f))
+                                    .clickable { onRemoveQuickControl(action) }
+                                    .testTag("qs_remove_${action.name.lowercase()}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = label,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = stringResource(R.string.customize_qs_available, availableControls.size),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.secondary
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+
+        if (availableControls.isEmpty()) {
+            Text(
+                text = stringResource(R.string.customize_qs_all_added),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                availableControls.chunked(2).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowItems.forEach { action ->
+                            val label = stringResource(quickControlLabelRes(action))
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onAddQuickControl(action) }
+                                    .testTag("qs_add_${action.name.lowercase()}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Icon(
+                                        imageVector = quickControlIcon(action, settings),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                        if (rowItems.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -63,6 +63,18 @@ class InstalledAppsRepository(private val context: Context) {
         }.getOrNull()
     }
 
+    fun launchPackageFreeform(
+        packageName: String,
+        activityName: String = "",
+        windowSize: com.example.model.FreeformWindowSize = com.example.model.FreeformWindowSize.MEDIUM
+    ): Boolean {
+        return launchShortcut(
+            shortcut = ShortcutApp(packageName = packageName, label = packageName, activityName = activityName),
+            freeformMode = true,
+            windowSize = windowSize
+        )
+    }
+
     fun launchShortcut(
         shortcut: ShortcutApp,
         freeformMode: Boolean = false,
@@ -71,25 +83,44 @@ class InstalledAppsRepository(private val context: Context) {
         val baseIntent = buildLaunchIntent(shortcut) ?: return false
 
         if (freeformMode) {
-            val freeformLaunched = runCatching {
-                val metrics = context.resources.displayMetrics
-                val width = metrics.widthPixels
-                val height = metrics.heightPixels
-                val (wRatio, hRatio) = when (windowSize) {
-                    com.example.model.FreeformWindowSize.SMALL -> 0.46f to 0.36f
-                    com.example.model.FreeformWindowSize.MEDIUM -> 0.58f to 0.48f
-                    com.example.model.FreeformWindowSize.LARGE -> 0.72f to 0.60f
-                }
-                val winW = (width * wRatio).roundToInt().coerceAtLeast(300)
-                val winH = (height * hRatio).roundToInt().coerceAtLeast(360)
-                val left = ((width - winW) / 2).coerceAtLeast(16)
-                val top = ((height - winH) / 3).coerceAtLeast(48)
-                val bounds = Rect(left, top, left + winW, top + winH)
+            val metrics = context.resources.displayMetrics
+            val width = metrics.widthPixels
+            val height = metrics.heightPixels
+            val (wRatio, hRatio) = when (windowSize) {
+                com.example.model.FreeformWindowSize.SMALL -> 0.50f to 0.44f
+                com.example.model.FreeformWindowSize.MEDIUM -> 0.64f to 0.56f
+                com.example.model.FreeformWindowSize.LARGE -> 0.78f to 0.68f
+            }
+            val winW = (width * wRatio).roundToInt().coerceAtLeast(320)
+            val winH = (height * hRatio).roundToInt().coerceAtLeast(420)
+            val left = ((width - winW) / 2).coerceAtLeast(16)
+            val top = ((height - winH) / 4).coerceAtLeast(64)
+            val bounds = Rect(left, top, left + winW, top + winH)
 
+            // 1) Try Xiaomi HyperOS / MIUI native freeform ActivityOptions first
+            val miuiLaunched = runCatching {
+                val miuiOptions = buildMiuiFreeformOptions(shortcut.packageName, bounds)
+                    ?: return@runCatching false
+                val miuiIntent = Intent(baseIntent).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                }
+                context.startActivity(miuiIntent, miuiOptions.toBundle())
+                true
+            }.getOrDefault(false)
+            if (miuiLaunched) return true
+
+            // 2) Standard Android / Samsung / AOSP Freeform Window (WINDOWING_MODE_FREEFORM = 5)
+            val aospLaunched = runCatching {
                 val options = ActivityOptions.makeBasic().apply {
                     setLaunchBounds(bounds)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY)
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        @Suppress("DEPRECATION")
+                        setPendingIntentBackgroundActivityStartMode(
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                        )
                     }
                     // WindowConfiguration.WINDOWING_MODE_FREEFORM = 5
                     runCatching {
@@ -109,13 +140,56 @@ class InstalledAppsRepository(private val context: Context) {
                 true
             }.getOrDefault(false)
 
-            if (freeformLaunched) return true
+            if (aospLaunched) return true
         }
 
         return runCatching {
             context.startActivity(baseIntent)
             true
         }.getOrDefault(false)
+    }
+
+    private fun buildMiuiFreeformOptions(packageName: String, bounds: Rect): ActivityOptions? {
+        return runCatching {
+            val cls = Class.forName("android.util.MiuiMultiWindowUtils")
+            val opt = runCatching {
+                cls.getMethod(
+                    "getActivityOptions",
+                    Context::class.java,
+                    String::class.java,
+                    Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType
+                ).invoke(null, context, packageName, true, false) as? ActivityOptions
+            }.getOrNull() ?: runCatching {
+                cls.getMethod(
+                    "getActivityOptions",
+                    Context::class.java,
+                    String::class.java,
+                    Boolean::class.javaPrimitiveType
+                ).invoke(null, context, packageName, true) as? ActivityOptions
+            }.getOrNull() ?: runCatching {
+                cls.getMethod(
+                    "getActivityOptions",
+                    Context::class.java,
+                    String::class.java
+                ).invoke(null, context, packageName) as? ActivityOptions
+            }.getOrNull()
+
+            opt?.apply {
+                setLaunchBounds(bounds)
+                runCatching {
+                    ActivityOptions::class.java
+                        .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                        .invoke(this, 5)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    @Suppress("DEPRECATION")
+                    setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                }
+            }
+        }.getOrNull()
     }
 
     private fun buildLaunchIntent(shortcut: ShortcutApp): Intent? {

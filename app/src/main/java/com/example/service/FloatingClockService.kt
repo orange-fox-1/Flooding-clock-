@@ -54,15 +54,22 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.MainActivity
 import com.example.R
+import com.example.data.ClipboardHistoryStore
 import com.example.data.InstalledAppsRepository
+import com.example.data.MessageNotificationStore
 import com.example.data.SettingsRepository
 import com.example.model.ClockFontStyle
 import com.example.model.ClockSettings
 import com.example.model.ClockShape
 import com.example.model.FloatingWidgetMode
 import com.example.model.MiniAppType
+import com.example.ui.components.CrosshairCanvasOverlay
+import com.example.ui.components.DynamicIslandNotification
 import com.example.ui.components.FloatingClockPill
 import com.example.ui.components.FloatingMiniWindow
+import com.example.ui.components.rememberTtsHelper
+import com.example.ui.components.speakText
+import com.example.util.GoogleTranslateClient
 import com.example.util.PermissionUtils
 import com.example.util.rememberLiveBatteryStatus
 import kotlinx.coroutines.CoroutineScope
@@ -96,6 +103,7 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private var layoutParams: WindowManager.LayoutParams? = null
     private var miniWindowRoot: FrameLayout? = null
     private var miniWindowParams: WindowManager.LayoutParams? = null
+    private var crosshairRoot: FrameLayout? = null
     private var latestSettings: ClockSettings = ClockSettings()
     private val timeRefreshSignal = MutableStateFlow(System.currentTimeMillis())
     private val focusLaunchSignal = MutableStateFlow<Pair<Int, Long>?>(null)
@@ -122,6 +130,7 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         startForegroundCompat(isLocked = false)
 
         registerTimeReceivers()
+        ClipboardHistoryStore.startListening(this)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
@@ -137,6 +146,14 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     updateNotification(settings.isPositionLocked)
                 }
 
+                if (settings.crosshairEnabled && PermissionUtils.canDrawOverlays(this@FloatingClockService)) {
+                    if (crosshairRoot == null) {
+                        attachCrosshairOverlay()
+                    }
+                } else if (crosshairRoot != null) {
+                    detachCrosshairOverlay()
+                }
+
                 if (settings.isClockEnabled) {
                     if (overlayRoot == null && PermissionUtils.canDrawOverlays(this@FloatingClockService)) {
                         attachOverlayWindow(settings)
@@ -148,7 +165,7 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     if (overlayRoot != null) {
                         detachOverlayWindow()
                     }
-                    if (miniWindowRoot == null) {
+                    if (miniWindowRoot == null && crosshairRoot == null) {
                         stopSelf()
                     }
                 }
@@ -219,9 +236,11 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
     override fun onDestroy() {
         OverlayStateHolder.setServiceRunning(false)
+        ClipboardHistoryStore.stopListening()
         runCatching { unregisterReceiver(timeBroadcastReceiver) }
         detachOverlayWindow()
         detachMiniWindow()
+        detachCrosshairOverlay()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
@@ -317,6 +336,12 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 val externalTick by timeRefreshSignal.collectAsState()
                 val externalFocusLaunch by focusLaunchSignal.collectAsState()
                 val batteryStatus = rememberLiveBatteryStatus()
+                val incomingMessages by MessageNotificationStore.messages.collectAsState()
+                val (ttsReady, tts) = rememberTtsHelper()
+                val serviceStartMs = remember { System.currentTimeMillis() }
+                var lastIslandMsgId by remember { mutableStateOf<String?>(null) }
+                var activeIslandMsg by remember { mutableStateOf<DynamicIslandNotification?>(null) }
+
                 var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
                 var shortcutsExpanded by remember { mutableStateOf(false) }
                 var quickEditExpanded by remember { mutableStateOf(false) }
@@ -331,6 +356,41 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     mutableLongStateOf(initialSettings.focusTimerMinutes * 60_000L)
                 }
                 var focusEndAtMs by remember { mutableLongStateOf(0L) }
+
+                LaunchedEffect(incomingMessages, settings.dynamicIslandEnabled, settings.dynamicIslandTargetLang) {
+                    if (!settings.dynamicIslandEnabled) {
+                        activeIslandMsg = null
+                        return@LaunchedEffect
+                    }
+                    val newest = incomingMessages.firstOrNull() ?: return@LaunchedEffect
+                    if (newest.timestampMs >= serviceStartMs - 1_500L && newest.id != lastIslandMsgId) {
+                        lastIslandMsgId = newest.id
+                        activeIslandMsg = DynamicIslandNotification(
+                            id = newest.id,
+                            appLabel = newest.appName,
+                            packageName = newest.packageName,
+                            sender = newest.sender,
+                            originalText = newest.body,
+                            translatedText = null
+                        )
+                        val translated = GoogleTranslateClient.translate(
+                            text = newest.body,
+                            sourceLang = "auto",
+                            targetLang = settings.dynamicIslandTargetLang
+                        ).getOrNull()?.translatedText
+                        if (activeIslandMsg?.id == newest.id && !translated.isNullOrBlank()) {
+                            activeIslandMsg = activeIslandMsg?.copy(translatedText = translated)
+                        }
+                    }
+                }
+
+                LaunchedEffect(activeIslandMsg?.id) {
+                    val currentId = activeIslandMsg?.id ?: return@LaunchedEffect
+                    delay(8_000L)
+                    if (activeIslandMsg?.id == currentId) {
+                        activeIslandMsg = null
+                    }
+                }
 
                 LaunchedEffect(externalTick) {
                     currentTimeMillis = System.currentTimeMillis()
@@ -411,6 +471,18 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     focusRunning = focusRunning,
                     focusRemainingMs = focusRemainingMs,
                     focusFinished = focusFinished,
+                    dynamicIslandMessage = activeIslandMsg,
+                    onDismissDynamicIsland = { activeIslandMsg = null },
+                    onSpeakDynamicIsland = { text -> speakText(tts, ttsReady, text) },
+                    onOpenDynamicIslandApp = { pkg ->
+                        activeIslandMsg = null
+                        if (pkg.isNotBlank()) {
+                            appsRepository.launchPackageFreeform(
+                                packageName = pkg,
+                                windowSize = settings.freeformWindowSize
+                            )
+                        }
+                    },
                     onToggleStopwatchMode = {
                         widgetMode = if (widgetMode == FloatingWidgetMode.STOPWATCH) {
                             stopwatchRunning = false
@@ -539,6 +611,10 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         quickEditExpanded = false
                         openOrSwitchMiniWindow(miniAppSignal.value)
                     },
+                    onQuickOpenFreeform = {
+                        quickEditExpanded = false
+                        openOrSwitchMiniWindow(MiniAppType.FREEFORM_APPS)
+                    },
                     onQuickOpenApp = {
                         quickEditExpanded = false
                         val openIntent = Intent(this@FloatingClockService, MainActivity::class.java).apply {
@@ -557,14 +633,54 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                             Toast.LENGTH_SHORT
                         ).show()
                     },
+                    onQuickToggleFps = {
+                        serviceScope.launch {
+                            settingsRepository.setShowFps(!settings.showFps)
+                        }
+                    },
+                    onQuickToggleNetSpeed = {
+                        serviceScope.launch {
+                            settingsRepository.setShowNetSpeed(!settings.showNetSpeed)
+                        }
+                    },
+                    onQuickToggleCrosshair = {
+                        serviceScope.launch {
+                            settingsRepository.setCrosshairEnabled(!settings.crosshairEnabled)
+                        }
+                    },
+                    onQuickTogglePrayer = {
+                        serviceScope.launch {
+                            settingsRepository.setPrayerReminderEnabled(!settings.prayerReminderEnabled)
+                        }
+                    },
                     onQuickHideClock = {
                         serviceScope.launch {
                             settingsRepository.setClockEnabled(false)
-                            if (miniWindowRoot == null) stopSelf()
+                            if (miniWindowRoot == null && crosshairRoot == null) stopSelf()
                         }
                     },
                     onQuickCloseEdit = {
                         quickEditExpanded = false
+                    },
+                    onAddQuickControl = { action ->
+                        serviceScope.launch {
+                            val current = settings.quickControls
+                            if (!current.contains(action)) {
+                                settingsRepository.setQuickControls(current + action)
+                            }
+                        }
+                    },
+                    onRemoveQuickControl = { action ->
+                        serviceScope.launch {
+                            settingsRepository.setQuickControls(
+                                settings.quickControls.filterNot { it == action }
+                            )
+                        }
+                    },
+                    onResetQuickControls = {
+                        serviceScope.launch {
+                            settingsRepository.resetQuickControls()
+                        }
                     },
                     onShortcutClick = { shortcut ->
                         val launched = appsRepository.launchShortcut(
@@ -943,11 +1059,11 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
                 FloatingMiniWindow(
                     activeApp = activeApp,
+                    settings = settings,
                     noteText = settings.quickNoteText,
-                    counterValue = settings.miniCounterValue,
-                    counterTarget = settings.miniCounterTarget,
                     tasks = settings.miniTasks,
-                    hapticEnabled = settings.hapticFeedbackEnabled,
+                    showFpsOnClock = settings.showFps,
+                    freeformWindowSize = settings.freeformWindowSize,
                     isKeyboardFocusable = isKeyboardFocusable,
                     isMinimized = isMinimized,
                     opacity = windowOpacity,
@@ -959,19 +1075,51 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                             settingsRepository.setQuickNoteText(text)
                         }
                     },
-                    onCounterChange = { nextVal ->
-                        serviceScope.launch {
-                            settingsRepository.setMiniCounterValue(nextVal)
-                        }
-                    },
-                    onCounterTargetChange = { nextTarget ->
-                        serviceScope.launch {
-                            settingsRepository.setMiniCounterTarget(nextTarget)
-                        }
-                    },
                     onTasksChange = { updatedTasks ->
                         serviceScope.launch {
                             settingsRepository.setMiniTasks(updatedTasks)
+                        }
+                    },
+                    onToggleShowFpsOnClock = { show ->
+                        serviceScope.launch {
+                            settingsRepository.setShowFps(show)
+                        }
+                    },
+                    onCrosshairToggle = { enabled ->
+                        serviceScope.launch { settingsRepository.setCrosshairEnabled(enabled) }
+                    },
+                    onCrosshairStyle = { style ->
+                        serviceScope.launch { settingsRepository.setCrosshairStyle(style) }
+                    },
+                    onCrosshairColor = { color ->
+                        serviceScope.launch { settingsRepository.setCrosshairColor(color) }
+                    },
+                    onCrosshairSize = { sizeDp ->
+                        serviceScope.launch { settingsRepository.setCrosshairSizeDp(sizeDp) }
+                    },
+                    onCrosshairStroke = { strokeDp ->
+                        serviceScope.launch { settingsRepository.setCrosshairStrokeDp(strokeDp) }
+                    },
+                    onCrosshairAlpha = { alpha ->
+                        serviceScope.launch { settingsRepository.setCrosshairAlpha(alpha) }
+                    },
+                    onSelectFreeformWindowSize = { size ->
+                        serviceScope.launch {
+                            settingsRepository.setFreeformWindowSize(size)
+                        }
+                    },
+                    onLaunchAppFreeform = { app ->
+                        val launched = appsRepository.launchPackageFreeform(
+                            packageName = app.packageName,
+                            activityName = app.activityName,
+                            windowSize = settings.freeformWindowSize
+                        )
+                        if (!launched) {
+                            Toast.makeText(
+                                this@FloatingClockService,
+                                getString(R.string.msg_launch_failed, app.label),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     },
                     onToggleKeyboardFocus = { focusable ->
@@ -1138,6 +1286,64 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         val view = miniWindowRoot
         miniWindowRoot = null
         miniWindowParams = null
+        if (view != null && view.isAttachedToWindow) {
+            runCatching { windowManager.removeViewImmediate(view) }
+        }
+    }
+
+    private fun attachCrosshairOverlay() {
+        if (!PermissionUtils.canDrawOverlays(this) || crosshairRoot != null) return
+        val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.CENTER
+        }
+        val rootFrame = FrameLayout(this)
+        val composeView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setViewTreeLifecycleOwner(this@FloatingClockService)
+            setViewTreeSavedStateRegistryOwner(this@FloatingClockService)
+            setViewTreeViewModelStoreOwner(this@FloatingClockService)
+            setContent {
+                val settings by settingsRepository.settingsFlow.collectAsState(initial = latestSettings)
+                if (settings.crosshairEnabled) {
+                    CrosshairCanvasOverlay(
+                        style = settings.crosshairStyle,
+                        colorArgb = settings.crosshairColorArgb,
+                        sizeDp = settings.crosshairSizeDp,
+                        strokeDp = settings.crosshairStrokeDp,
+                        alpha = settings.crosshairAlpha
+                    )
+                }
+            }
+        }
+        rootFrame.setViewTreeLifecycleOwner(this)
+        rootFrame.setViewTreeSavedStateRegistryOwner(this)
+        rootFrame.setViewTreeViewModelStoreOwner(this)
+        rootFrame.addView(composeView)
+        crosshairRoot = rootFrame
+        runCatching {
+            windowManager.addView(rootFrame, params)
+        }.onFailure {
+            crosshairRoot = null
+        }
+    }
+
+    private fun detachCrosshairOverlay() {
+        val view = crosshairRoot
+        crosshairRoot = null
         if (view != null && view.isAttachedToWindow) {
             runCatching { windowManager.removeViewImmediate(view) }
         }

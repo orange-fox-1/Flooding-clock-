@@ -13,16 +13,19 @@ import com.example.model.ClockLayoutMode
 import com.example.model.ClockSettings
 import com.example.model.ClockShape
 import com.example.model.ClockVisualTheme
+import com.example.model.CrosshairStyle
 import com.example.model.DateDisplayMode
 import com.example.model.FreeformWindowSize
 import com.example.model.InstalledAppInfo
 import com.example.model.MiniAppType
+import com.example.model.QuickControlAction
 import com.example.model.ShortcutApp
 import com.example.model.ShortcutIconShape
 import com.example.model.UserCustomTheme
 import com.example.service.FloatingClockService
 import com.example.service.OverlayStateHolder
 import com.example.util.PermissionUtils
+import com.example.util.PrayerTimeCalculator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -186,6 +189,112 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
 
     fun setShowBattery(show: Boolean) {
         viewModelScope.launch { settingsRepository.setShowBattery(show) }
+    }
+
+    fun setShowFps(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowFps(show) }
+    }
+
+    fun setShowNetSpeed(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowNetSpeed(show) }
+    }
+
+    fun setDynamicIslandEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setDynamicIslandEnabled(enabled) }
+    }
+
+    fun setDynamicIslandTargetLang(langCode: String) {
+        viewModelScope.launch { settingsRepository.setDynamicIslandTargetLang(langCode) }
+    }
+
+    fun setCrosshairEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setCrosshairEnabled(enabled) }
+    }
+
+    fun setCrosshairStyle(style: CrosshairStyle) {
+        viewModelScope.launch { settingsRepository.setCrosshairStyle(style) }
+    }
+
+    fun setCrosshairColor(colorArgb: Long) {
+        viewModelScope.launch { settingsRepository.setCrosshairColor(colorArgb) }
+    }
+
+    fun setCrosshairSizeDp(sizeDp: Int) {
+        viewModelScope.launch { settingsRepository.setCrosshairSizeDp(sizeDp) }
+    }
+
+    fun setCrosshairStrokeDp(strokeDp: Float) {
+        viewModelScope.launch { settingsRepository.setCrosshairStrokeDp(strokeDp) }
+    }
+
+    fun setCrosshairAlpha(alpha: Float) {
+        viewModelScope.launch { settingsRepository.setCrosshairAlpha(alpha) }
+    }
+
+    fun setPrayerReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setPrayerReminderEnabled(enabled)
+            if (enabled) {
+                refreshPrayerLocationIfPermitted()
+            }
+        }
+    }
+
+    fun setPrayerLeadMinutes(minutes: Int) {
+        viewModelScope.launch { settingsRepository.setPrayerLeadMinutes(minutes) }
+    }
+
+    fun setPrayerAlwaysShowNext(alwaysShow: Boolean) {
+        viewModelScope.launch { settingsRepository.setPrayerAlwaysShowNext(alwaysShow) }
+    }
+
+    fun setPrayerMethodIndex(methodIndex: Int) {
+        viewModelScope.launch { settingsRepository.setPrayerMethodIndex(methodIndex) }
+    }
+
+    fun refreshPrayerLocationIfPermitted(): Boolean {
+        val detected = PrayerTimeCalculator.tryGetBestLocation(appContext) ?: return false
+        viewModelScope.launch {
+            settingsRepository.setPrayerLocation(
+                latitude = detected.latitude,
+                longitude = detected.longitude,
+                cityLabel = detected.cityLabel
+            )
+        }
+        return true
+    }
+
+    fun addQuickControl(action: QuickControlAction) {
+        viewModelScope.launch {
+            val current = settings.value.quickControls
+            if (!current.contains(action)) {
+                settingsRepository.setQuickControls(current + action)
+            }
+        }
+    }
+
+    fun removeQuickControl(action: QuickControlAction) {
+        viewModelScope.launch {
+            val updated = settings.value.quickControls.filterNot { it == action }
+            settingsRepository.setQuickControls(updated)
+        }
+    }
+
+    fun moveQuickControl(index: Int, delta: Int) {
+        viewModelScope.launch {
+            val list = settings.value.quickControls.toMutableList()
+            val target = index + delta
+            if (index !in list.indices || target !in list.indices) return@launch
+            val item = list.removeAt(index)
+            list.add(target, item)
+            settingsRepository.setQuickControls(list)
+        }
+    }
+
+    fun resetQuickControls() {
+        viewModelScope.launch {
+            settingsRepository.resetQuickControls()
+        }
     }
 
     fun setShowDivider(show: Boolean) {

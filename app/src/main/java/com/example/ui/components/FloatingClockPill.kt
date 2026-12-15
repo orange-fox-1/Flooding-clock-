@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,7 +38,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
@@ -49,20 +53,26 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flare
 import androidx.compose.material.icons.rounded.FontDownload
+import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Opacity
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -70,7 +80,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -111,6 +124,7 @@ import com.example.model.ClockShape
 import com.example.model.ClockVisualTheme
 import com.example.model.DateDisplayMode
 import com.example.model.FloatingWidgetMode
+import com.example.model.QuickControlAction
 import com.example.model.ShortcutApp
 import com.example.model.ShortcutIconShape
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -119,9 +133,22 @@ import com.example.ui.theme.OswaldFamily
 import com.example.ui.theme.OutfitFamily
 import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.ui.theme.SpaceGroteskFamily
+import com.example.util.PrayerTimeCalculator
+import com.example.util.PrayerType
+import com.example.util.rememberLiveNetSpeed
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+data class DynamicIslandNotification(
+    val id: String,
+    val appLabel: String,
+    val packageName: String,
+    val sender: String,
+    val originalText: String,
+    val translatedText: String? = null
+)
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -141,6 +168,10 @@ fun FloatingClockPill(
     focusRunning: Boolean = false,
     focusRemainingMs: Long = 0L,
     focusFinished: Boolean = false,
+    dynamicIslandMessage: DynamicIslandNotification? = null,
+    onDismissDynamicIsland: (() -> Unit)? = null,
+    onSpeakDynamicIsland: ((String) -> Unit)? = null,
+    onOpenDynamicIslandApp: ((String) -> Unit)? = null,
     onToggleStopwatchMode: (() -> Unit)? = null,
     onResetStopwatch: (() -> Unit)? = null,
     onToggleFocusMode: (() -> Unit)? = null,
@@ -155,10 +186,18 @@ fun FloatingClockPill(
     onQuickCycleOpacity: (() -> Unit)? = null,
     onQuickToggleGhost: (() -> Unit)? = null,
     onQuickOpenMiniApp: (() -> Unit)? = null,
+    onQuickOpenFreeform: (() -> Unit)? = null,
     onQuickOpenApp: (() -> Unit)? = null,
     onQuickToggleLock: (() -> Unit)? = null,
+    onQuickToggleFps: (() -> Unit)? = null,
+    onQuickToggleNetSpeed: (() -> Unit)? = null,
+    onQuickToggleCrosshair: (() -> Unit)? = null,
+    onQuickTogglePrayer: (() -> Unit)? = null,
     onQuickHideClock: (() -> Unit)? = null,
-    onQuickCloseEdit: (() -> Unit)? = null
+    onQuickCloseEdit: (() -> Unit)? = null,
+    onAddQuickControl: ((QuickControlAction) -> Unit)? = null,
+    onRemoveQuickControl: ((QuickControlAction) -> Unit)? = null,
+    onResetQuickControls: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val hostView = LocalView.current
@@ -275,7 +314,32 @@ fun FloatingClockPill(
     val baseHorizontalPad = if (settings.clockShape == ClockShape.CIRCLE) 14f else 12f
     val baseVerticalPad = if (settings.clockShape == ClockShape.CIRCLE) 14f else 7f
     val itemGap = if (settings.compactMode) (4.5f * scale).dp else (7.5f * scale).dp
-    val hasSecondaryInfo = formattedDate.isNotEmpty() || (settings.showBattery && !isTimerMode)
+    val hasSecondaryInfo = formattedDate.isNotEmpty() || ((settings.showBattery || settings.showFps || settings.showNetSpeed) && !isTimerMode)
+
+    val prayerMinuteBucket = currentTimeMillis / 60_000L
+    val nextPrayerInfo = remember(
+        prayerMinuteBucket,
+        settings.prayerReminderEnabled,
+        settings.prayerLatitude,
+        settings.prayerLongitude,
+        settings.prayerMethodIndex,
+        settings.is24Hour
+    ) {
+        if (!settings.prayerReminderEnabled) null
+        else {
+            val cal = Calendar.getInstance().apply { timeInMillis = currentTimeMillis }
+            PrayerTimeCalculator.findNextPrayer(
+                now = cal,
+                latitude = settings.prayerLatitude,
+                longitude = settings.prayerLongitude,
+                methodIndex = settings.prayerMethodIndex,
+                is24Hour = settings.is24Hour
+            )
+        }
+    }
+    val showPrayerBanner = !isTimerMode &&
+        nextPrayerInfo != null &&
+        (settings.prayerAlwaysShowNext || nextPrayerInfo.remainingMinutes <= settings.prayerLeadMinutes)
 
     val themeAccentDotColor: Color? = when {
         settings.showAccentDot -> Color(settings.accentDotColorArgb)
@@ -523,6 +587,18 @@ fun FloatingClockPill(
                                     textShadow = textShadow
                                 )
                             }
+                            if (settings.showFps) {
+                                FpsChip(
+                                    scale = scale,
+                                    textShadow = textShadow
+                                )
+                            }
+                            if (settings.showNetSpeed) {
+                                NetSpeedChip(
+                                    scale = scale,
+                                    textShadow = textShadow
+                                )
+                            }
                             if (showShortcutsArrow) {
                                 Icon(
                                     imageVector = if (shortcutsExpanded) {
@@ -536,6 +612,16 @@ fun FloatingClockPill(
                                 )
                             }
                         }
+                    }
+
+                    if (showPrayerBanner && nextPrayerInfo != null) {
+                        PrayerBadgeRow(
+                            prayerType = nextPrayerInfo.type,
+                            timeFormatted = nextPrayerInfo.timeFormatted,
+                            remainingMinutes = nextPrayerInfo.remainingMinutes,
+                            scale = scale,
+                            textShadow = textShadow
+                        )
                     }
                 }
             } else {
@@ -600,6 +686,28 @@ fun FloatingClockPill(
                                 textShadow = textShadow
                             )
                         }
+                        if (settings.showFps) {
+                            FpsChip(
+                                scale = scale,
+                                textShadow = textShadow
+                            )
+                        }
+                        if (settings.showNetSpeed) {
+                            NetSpeedChip(
+                                scale = scale,
+                                textShadow = textShadow
+                            )
+                        }
+                    }
+
+                    if (showPrayerBanner && nextPrayerInfo != null) {
+                        PrayerBadgeRow(
+                            prayerType = nextPrayerInfo.type,
+                            timeFormatted = nextPrayerInfo.timeFormatted,
+                            remainingMinutes = nextPrayerInfo.remainingMinutes,
+                            scale = scale,
+                            textShadow = textShadow
+                        )
                     }
 
                     if (showShortcutsArrow) {
@@ -618,6 +726,35 @@ fun FloatingClockPill(
             }
         }
 
+        // Dynamic Island Auto-Translated Message Pill
+        AnimatedVisibility(
+            visible = dynamicIslandMessage != null && !isTimerMode && !quickEditExpanded,
+            enter = expandVertically(
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                expandFrom = Alignment.Top
+            ) + fadeIn(animationSpec = tween(durationMillis = 160)),
+            exit = shrinkVertically(
+                animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Top
+            ) + fadeOut(animationSpec = tween(durationMillis = 120))
+        ) {
+            dynamicIslandMessage?.let { islandMsg ->
+                DynamicIslandBanner(
+                    msg = islandMsg,
+                    onDismiss = { onDismissDynamicIsland?.invoke() },
+                    onSpeak = {
+                        onSpeakDynamicIsland?.invoke(islandMsg.translatedText ?: islandMsg.originalText)
+                    },
+                    onOpenApp = {
+                        onOpenDynamicIslandApp?.invoke(islandMsg.packageName)
+                    },
+                    onRequestDisallowParent = {
+                        hostView.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                )
+            }
+        }
+
         // On-Screen Fast Settings Control Panel (Long-Press the floating clock)
         AnimatedVisibility(
             visible = quickEditExpanded,
@@ -630,11 +767,80 @@ fun FloatingClockPill(
                 shrinkTowards = Alignment.Top
             ) + fadeOut(animationSpec = tween(durationMillis = 110))
         ) {
+            var customizeMode by remember(quickEditExpanded) { mutableStateOf(false) }
+            val canCustomize = onAddQuickControl != null && onRemoveQuickControl != null
+            val activeControls = settings.quickControls
+            val availableControls = remember(activeControls) {
+                QuickControlAction.entries.filterNot { it in activeControls }
+            }
+
+            fun tileTint(action: QuickControlAction): Color = when (action) {
+                QuickControlAction.SIZE_DOWN, QuickControlAction.SIZE_UP -> Color.White
+                QuickControlAction.SHAPE -> Color(0xFF38BDF8)
+                QuickControlAction.FONT -> Color(0xFFA78BFA)
+                QuickControlAction.GLASS -> if (settings.transparentBackground) Color(0xFFA78BFA) else Color.White
+                QuickControlAction.GLOW -> if (settings.glowEnabled) Color(0xFF38BDF8) else Color.White
+                QuickControlAction.OPACITY -> Color(0xFF60A5FA)
+                QuickControlAction.GHOST -> if (settings.ghostModeEnabled) Color(0xFFF472B6) else Color.White
+                QuickControlAction.SECONDS -> if (settings.showSeconds) Color(0xFF34D399) else Color.White
+                QuickControlAction.MINI_APP -> Color(0xFF34D399)
+                QuickControlAction.STOPWATCH -> if (widgetMode == FloatingWidgetMode.STOPWATCH) Color(0xFF34D399) else Color.White
+                QuickControlAction.FOCUS -> if (widgetMode == FloatingWidgetMode.FOCUS_TIMER) Color(0xFFF59E0B) else Color.White
+                QuickControlAction.FREEFORM -> Color(0xFF38BDF8)
+                QuickControlAction.FPS -> if (settings.showFps) Color(0xFF34D399) else Color.White
+                QuickControlAction.NET_SPEED -> if (settings.showNetSpeed) Color(0xFF38BDF8) else Color.White
+                QuickControlAction.CROSSHAIR -> if (settings.crosshairEnabled) Color(0xFF34D399) else Color.White
+                QuickControlAction.PRAYER -> if (settings.prayerReminderEnabled) Color(0xFF34D399) else Color.White
+                QuickControlAction.LOCK -> if (settings.isPositionLocked) Color(0xFFFBBF24) else Color.White
+                QuickControlAction.HIDE -> Color(0xFFFB7185)
+            }
+
+            fun tileActive(action: QuickControlAction): Boolean = when (action) {
+                QuickControlAction.GLASS -> settings.transparentBackground
+                QuickControlAction.GLOW -> settings.glowEnabled
+                QuickControlAction.OPACITY -> settings.overallAlpha < 0.95f
+                QuickControlAction.GHOST -> settings.ghostModeEnabled
+                QuickControlAction.SECONDS -> settings.showSeconds
+                QuickControlAction.STOPWATCH -> widgetMode == FloatingWidgetMode.STOPWATCH
+                QuickControlAction.FOCUS -> widgetMode == FloatingWidgetMode.FOCUS_TIMER
+                QuickControlAction.FPS -> settings.showFps
+                QuickControlAction.NET_SPEED -> settings.showNetSpeed
+                QuickControlAction.CROSSHAIR -> settings.crosshairEnabled
+                QuickControlAction.PRAYER -> settings.prayerReminderEnabled
+                QuickControlAction.LOCK -> settings.isPositionLocked
+                else -> false
+            }
+
+            fun triggerAction(action: QuickControlAction) {
+                when (action) {
+                    QuickControlAction.SIZE_DOWN -> onQuickScaleDelta?.invoke(-0.15f)
+                    QuickControlAction.SIZE_UP -> onQuickScaleDelta?.invoke(0.15f)
+                    QuickControlAction.SHAPE -> onQuickCycleShape?.invoke()
+                    QuickControlAction.FONT -> onQuickCycleFont?.invoke()
+                    QuickControlAction.GLASS -> onQuickToggleTransparentBg?.invoke()
+                    QuickControlAction.GLOW -> onQuickToggleGlow?.invoke()
+                    QuickControlAction.OPACITY -> onQuickCycleOpacity?.invoke()
+                    QuickControlAction.GHOST -> onQuickToggleGhost?.invoke()
+                    QuickControlAction.SECONDS -> onQuickToggleSeconds?.invoke()
+                    QuickControlAction.MINI_APP -> onQuickOpenMiniApp?.invoke()
+                    QuickControlAction.STOPWATCH -> onToggleStopwatchMode?.invoke()
+                    QuickControlAction.FOCUS -> onToggleFocusMode?.invoke()
+                    QuickControlAction.FREEFORM -> onQuickOpenFreeform?.invoke()
+                    QuickControlAction.FPS -> onQuickToggleFps?.invoke()
+                    QuickControlAction.NET_SPEED -> onQuickToggleNetSpeed?.invoke()
+                    QuickControlAction.CROSSHAIR -> onQuickToggleCrosshair?.invoke()
+                    QuickControlAction.PRAYER -> onQuickTogglePrayer?.invoke()
+                    QuickControlAction.LOCK -> onQuickToggleLock?.invoke()
+                    QuickControlAction.HIDE -> onQuickHideClock?.invoke()
+                }
+            }
+
             val panelShape = RoundedCornerShape(20.dp)
             Column(
                 modifier = Modifier
                     .padding(top = 8.dp)
                     .width(276.dp)
+                    .heightIn(max = 370.dp)
                     .shadow(14.dp, panelShape)
                     .clip(panelShape)
                     .background(Color(0xFF0B1220).copy(alpha = 0.96f))
@@ -662,13 +868,42 @@ fun FloatingClockPill(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                    if (canCustomize) {
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    if (customizeMode) Color(0xFFF59E0B).copy(alpha = 0.25f)
+                                    else Color.White.copy(alpha = 0.10f)
+                                )
+                                .clickable { customizeMode = !customizeMode }
+                                .padding(horizontal = 7.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (customizeMode) Icons.Rounded.Check else Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.qs_edit),
+                                tint = if (customizeMode) Color(0xFFFBBF24) else Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = stringResource(if (customizeMode) R.string.qs_done else R.string.qs_edit),
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (customizeMode) Color(0xFFFBBF24) else Color.White,
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(5.dp))
+                    }
                     if (onQuickOpenApp != null) {
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(Color(0xFF38BDF8).copy(alpha = 0.18f))
                                 .clickable(onClick = onQuickOpenApp)
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                .padding(horizontal = 7.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
@@ -676,212 +911,152 @@ fun FloatingClockPill(
                                 imageVector = Icons.Rounded.Brush,
                                 contentDescription = null,
                                 tint = Color(0xFF38BDF8),
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = stringResource(R.string.qs_studio),
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
                                 maxLines = 1
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     if (onQuickCloseEdit != null) {
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(25.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF34D399).copy(alpha = 0.22f))
                                 .clickable(onClick = onQuickCloseEdit),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Check,
+                                imageVector = Icons.Rounded.Close,
                                 contentDescription = stringResource(R.string.qs_done),
                                 tint = Color(0xFF34D399),
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
                 }
 
-                // Row 1: Size, Shape, Font
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    QuickControlTile(
-                        icon = Icons.Rounded.Remove,
-                        label = stringResource(R.string.qs_size_down),
-                        tint = Color.White,
-                        active = false,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onQuickScaleDelta?.invoke(-0.15f) }
-                    )
-                    QuickControlTile(
-                        icon = Icons.Rounded.Add,
-                        label = stringResource(R.string.qs_size_up),
-                        tint = Color.White,
-                        active = false,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onQuickScaleDelta?.invoke(0.15f) }
-                    )
-                    QuickControlTile(
-                        icon = Icons.Rounded.AutoAwesomeMosaic,
-                        label = stringResource(R.string.qs_shape),
-                        tint = Color(0xFF38BDF8),
-                        active = false,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onQuickCycleShape?.invoke() }
-                    )
-                    QuickControlTile(
-                        icon = Icons.Rounded.FontDownload,
-                        label = stringResource(R.string.qs_font),
-                        tint = Color(0xFFA78BFA),
-                        active = false,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onQuickCycleFont?.invoke() }
-                    )
-                }
-
-                // Row 2: Visual FX (Glass, Glow, Opacity, Ghost)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    QuickControlTile(
-                        icon = if (settings.transparentBackground) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        label = stringResource(R.string.qs_glass),
-                        tint = if (settings.transparentBackground) Color(0xFFA78BFA) else Color.White,
-                        active = settings.transparentBackground,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onQuickToggleTransparentBg?.invoke() }
-                    )
-                    QuickControlTile(
-                        icon = Icons.Rounded.Flare,
-                        label = stringResource(R.string.qs_glow),
-                        tint = if (settings.glowEnabled) Color(0xFF38BDF8) else Color.White,
-                        active = settings.glowEnabled,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onQuickToggleGlow?.invoke() }
-                    )
-                    QuickControlTile(
-                        icon = Icons.Rounded.Opacity,
-                        label = stringResource(R.string.qs_opacity),
-                        tint = Color(0xFF60A5FA),
-                        active = settings.overallAlpha < 0.95f,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onQuickCycleOpacity?.invoke() }
-                    )
-                    QuickControlTile(
-                        icon = Icons.Rounded.BlurOn,
-                        label = stringResource(R.string.qs_ghost),
-                        tint = if (settings.ghostModeEnabled) Color(0xFFF472B6) else Color.White,
-                        active = settings.ghostModeEnabled,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onQuickToggleGhost?.invoke() }
-                    )
-                }
-
-                // Row 3: Live Utilities & Window Controls
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    QuickControlTile(
-                        icon = Icons.Rounded.Schedule,
-                        label = stringResource(R.string.qs_seconds),
-                        tint = if (settings.showSeconds) Color(0xFF34D399) else Color.White,
-                        active = settings.showSeconds,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onQuickToggleSeconds?.invoke() }
-                    )
-                    QuickControlTile(
-                        icon = Icons.Rounded.PictureInPictureAlt,
-                        label = stringResource(R.string.qs_mini),
-                        tint = Color(0xFF34D399),
-                        active = false,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onQuickOpenMiniApp?.invoke() }
-                    )
-                    QuickControlTile(
-                        icon = Icons.Rounded.Timer,
-                        label = stringResource(R.string.qs_stopwatch),
-                        tint = if (widgetMode == FloatingWidgetMode.STOPWATCH) Color(0xFF34D399) else Color.White,
-                        active = widgetMode == FloatingWidgetMode.STOPWATCH,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onToggleStopwatchMode?.invoke() }
-                    )
-                    QuickControlTile(
-                        icon = Icons.Rounded.HourglassTop,
-                        label = stringResource(R.string.qs_focus),
-                        tint = if (widgetMode == FloatingWidgetMode.FOCUS_TIMER) Color(0xFFF59E0B) else Color.White,
-                        active = widgetMode == FloatingWidgetMode.FOCUS_TIMER,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onToggleFocusMode?.invoke() }
-                    )
-                }
-
-                // Row 4: Lock & Hide
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (settings.isPositionLocked) Color(0xFFFBBF24).copy(alpha = 0.22f)
-                                else Color.White.copy(alpha = 0.08f)
+                    if (customizeMode) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = stringResource(R.string.qs_active_edit_hint),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF94A3B8)
                             )
-                            .clickable { onQuickToggleLock?.invoke() }
-                            .padding(vertical = 6.dp, horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (settings.isPositionLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                            contentDescription = null,
-                            tint = if (settings.isPositionLocked) Color(0xFFFBBF24) else Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.qs_lock),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            maxLines = 1
-                        )
+                            if (onResetQuickControls != null) {
+                                Text(
+                                    text = stringResource(R.string.qs_reset),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF38BDF8),
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF38BDF8).copy(alpha = 0.14f))
+                                        .clickable { onResetQuickControls() }
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFFB7185).copy(alpha = 0.16f))
-                            .clickable { onQuickHideClock?.invoke() }
-                            .padding(vertical = 6.dp, horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = null,
-                            tint = Color(0xFFFB7185),
-                            modifier = Modifier.size(14.dp)
+                    if (activeControls.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .clickable(enabled = canCustomize) { customizeMode = true }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.qs_empty_hint),
+                                fontSize = 10.5.sp,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                    } else {
+                        activeControls.chunked(4).forEach { rowActions ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                rowActions.forEach { action ->
+                                    QuickControlTile(
+                                        icon = quickControlIcon(action, settings),
+                                        label = stringResource(quickControlLabelRes(action)),
+                                        tint = tileTint(action),
+                                        active = if (customizeMode) false else tileActive(action),
+                                        editBadgeMode = if (customizeMode) -1 else 0,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            if (customizeMode) {
+                                                onRemoveQuickControl?.invoke(action)
+                                            } else {
+                                                triggerAction(action)
+                                            }
+                                        }
+                                    )
+                                }
+                                repeat(4 - rowActions.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
+                    if (customizeMode && availableControls.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp)
+                                .height(1.dp)
+                                .background(Color.White.copy(alpha = 0.12f))
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = stringResource(R.string.qs_hide),
+                            text = stringResource(R.string.qs_add_section_hint),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFFDA4AF),
-                            maxLines = 1
+                            color = Color(0xFF34D399)
                         )
+                        availableControls.chunked(4).forEach { rowActions ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                rowActions.forEach { action ->
+                                    QuickControlTile(
+                                        icon = quickControlIcon(action, settings),
+                                        label = stringResource(quickControlLabelRes(action)),
+                                        tint = tileTint(action).copy(alpha = 0.85f),
+                                        active = false,
+                                        editBadgeMode = 1,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { onAddQuickControl?.invoke(action) }
+                                    )
+                                }
+                                repeat(4 - rowActions.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1079,45 +1254,365 @@ private fun BatteryChip(
 }
 
 @Composable
+private fun FpsChip(
+    scale: Float,
+    textShadow: Shadow
+) {
+    val (fps, refreshRate) = rememberLiveFps()
+    val ratio = fps.toFloat() / refreshRate.coerceAtLeast(30).toFloat()
+    val tint = when {
+        ratio >= 0.85f -> Color(0xFF34D399)
+        ratio >= 0.55f -> Color(0xFFFBBF24)
+        else -> Color(0xFFFB7185)
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy((2 * scale).dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Speed,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size((12.5f * scale).dp)
+        )
+        Text(
+            text = "${fps} FPS",
+            style = TextStyle(
+                fontFamily = PlusJakartaSansFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = (10 * scale).sp,
+                color = tint,
+                shadow = textShadow,
+                fontFeatureSettings = "tnum"
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun NetSpeedChip(
+    scale: Float,
+    textShadow: Shadow
+) {
+    val speedLabel = rememberLiveNetSpeed(enabled = true)
+    val tint = Color(0xFF38BDF8)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy((2 * scale).dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.SwapVert,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size((12 * scale).dp)
+        )
+        Text(
+            text = speedLabel,
+            style = TextStyle(
+                fontFamily = PlusJakartaSansFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = (9.5f * scale).sp,
+                color = tint,
+                shadow = textShadow,
+                fontFeatureSettings = "tnum"
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun PrayerBadgeRow(
+    prayerType: PrayerType,
+    timeFormatted: String,
+    remainingMinutes: Int,
+    scale: Float,
+    textShadow: Shadow
+) {
+    val nameRes = when (prayerType) {
+        PrayerType.FAJR -> R.string.prayer_fajr
+        PrayerType.DHUHR -> R.string.prayer_dhuhr
+        PrayerType.ASR -> R.string.prayer_asr
+        PrayerType.MAGHRIB -> R.string.prayer_maghrib
+        PrayerType.ISHA -> R.string.prayer_isha
+    }
+    val prayerName = stringResource(nameRes)
+    val remainingText = stringResource(R.string.prayer_in_minutes, remainingMinutes)
+    val tint = if (remainingMinutes <= 10) Color(0xFFFBBF24) else Color(0xFF34D399)
+
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.16f))
+            .border(0.75.dp, tint.copy(alpha = 0.45f), CircleShape)
+            .padding(horizontal = (6 * scale).dp, vertical = (2 * scale).dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy((3 * scale).dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.NightsStay,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size((11 * scale).dp)
+        )
+        Text(
+            text = "$prayerName $timeFormatted • $remainingText",
+            style = TextStyle(
+                fontFamily = PlusJakartaSansFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = (9.5f * scale).sp,
+                color = tint,
+                shadow = textShadow,
+                fontFeatureSettings = "tnum"
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun DynamicIslandBanner(
+    msg: DynamicIslandNotification,
+    onDismiss: () -> Unit,
+    onSpeak: () -> Unit,
+    onOpenApp: () -> Unit,
+    onRequestDisallowParent: () -> Unit
+) {
+    val islandShape = RoundedCornerShape(18.dp)
+    val displayBody = msg.translatedText?.takeIf { it.isNotBlank() } ?: msg.originalText
+    val isTranslated = !msg.translatedText.isNullOrBlank() && msg.translatedText != msg.originalText
+
+    Column(
+        modifier = Modifier
+            .padding(top = 6.dp)
+            .widthIn(min = 210.dp, max = 278.dp)
+            .shadow(14.dp, islandShape)
+            .clip(islandShape)
+            .background(Color(0xFF070B14).copy(alpha = 0.96f))
+            .border(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.55f), islandShape)
+            .pointerInteropFilter { ev ->
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                    onRequestDisallowParent()
+                }
+                false
+            }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (isTranslated) Color(0xFF34D399) else Color(0xFF38BDF8))
+            )
+            Text(
+                text = "${msg.sender} • ${msg.appLabel}",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF38BDF8),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.mini_cd_close),
+                tint = Color(0xFF94A3B8),
+                modifier = Modifier
+                    .size(16.dp)
+                    .clickable(onClick = onDismiss)
+            )
+        }
+
+        Text(
+            text = displayBody,
+            fontSize = 11.5.sp,
+            color = if (isTranslated) Color(0xFFECFDF5) else Color.White,
+            lineHeight = 16.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF1E293B))
+                    .clickable(onClick = onSpeak)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = null,
+                    tint = Color(0xFF34D399),
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = stringResource(R.string.mini_msg_speak),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
+
+            if (msg.packageName.isNotBlank()) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF0EA5E9).copy(alpha = 0.22f))
+                        .clickable(onClick = onOpenApp)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = Color(0xFF38BDF8),
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.island_open_freeform),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF38BDF8)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun QuickControlTile(
     icon: ImageVector,
     label: String,
     tint: Color,
     active: Boolean,
     modifier: Modifier = Modifier,
+    editBadgeMode: Int = 0, // 0 = normal, -1 = remove, +1 = add
     onClick: () -> Unit
 ) {
     val tileShape = RoundedCornerShape(11.dp)
-    Column(
-        modifier = modifier
-            .clip(tileShape)
-            .background(
-                if (active) tint.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.07f)
+    val borderColor = when {
+        editBadgeMode < 0 -> Color(0xFFFB7185).copy(alpha = 0.55f)
+        editBadgeMode > 0 -> Color(0xFF34D399).copy(alpha = 0.55f)
+        active -> tint.copy(alpha = 0.75f)
+        else -> Color.White.copy(alpha = 0.10f)
+    }
+    Box(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(tileShape)
+                .background(
+                    if (active) tint.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.07f)
+                )
+                .border(
+                    width = if (active || editBadgeMode != 0) 1.dp else 0.5.dp,
+                    color = borderColor,
+                    shape = tileShape
+                )
+                .clickable(onClick = onClick)
+                .padding(vertical = 6.dp, horizontal = 3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(16.dp)
             )
-            .border(
-                width = if (active) 1.dp else 0.5.dp,
-                color = if (active) tint.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.10f),
-                shape = tileShape
+            Text(
+                text = label,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color.White.copy(alpha = 0.92f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp, horizontal = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = label,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color.White.copy(alpha = 0.92f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        }
+        if (editBadgeMode != 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 3.dp, y = (-3).dp)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(if (editBadgeMode < 0) Color(0xFFEF4444) else Color(0xFF10B981)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (editBadgeMode < 0) Icons.Rounded.Remove else Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(10.dp)
+                )
+            }
+        }
+    }
+}
+
+fun quickControlIcon(action: QuickControlAction, settings: ClockSettings = ClockSettings()): ImageVector {
+    return when (action) {
+        QuickControlAction.SIZE_DOWN -> Icons.Rounded.Remove
+        QuickControlAction.SIZE_UP -> Icons.Rounded.Add
+        QuickControlAction.SHAPE -> Icons.Rounded.AutoAwesomeMosaic
+        QuickControlAction.FONT -> Icons.Rounded.FontDownload
+        QuickControlAction.GLASS -> if (settings.transparentBackground) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility
+        QuickControlAction.GLOW -> Icons.Rounded.Flare
+        QuickControlAction.OPACITY -> Icons.Rounded.Opacity
+        QuickControlAction.GHOST -> Icons.Rounded.BlurOn
+        QuickControlAction.SECONDS -> Icons.Rounded.Schedule
+        QuickControlAction.MINI_APP -> Icons.Rounded.PictureInPictureAlt
+        QuickControlAction.STOPWATCH -> Icons.Rounded.Timer
+        QuickControlAction.FOCUS -> Icons.Rounded.HourglassTop
+        QuickControlAction.FREEFORM -> Icons.Rounded.Apps
+        QuickControlAction.FPS -> Icons.Rounded.Speed
+        QuickControlAction.NET_SPEED -> Icons.Rounded.SwapVert
+        QuickControlAction.CROSSHAIR -> Icons.Rounded.GpsFixed
+        QuickControlAction.PRAYER -> Icons.Rounded.NightsStay
+        QuickControlAction.LOCK -> if (settings.isPositionLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen
+        QuickControlAction.HIDE -> Icons.Rounded.Close
+    }
+}
+
+fun quickControlLabelRes(action: QuickControlAction): Int {
+    return when (action) {
+        QuickControlAction.SIZE_DOWN -> R.string.qs_size_down
+        QuickControlAction.SIZE_UP -> R.string.qs_size_up
+        QuickControlAction.SHAPE -> R.string.qs_shape
+        QuickControlAction.FONT -> R.string.qs_font
+        QuickControlAction.GLASS -> R.string.qs_glass
+        QuickControlAction.GLOW -> R.string.qs_glow
+        QuickControlAction.OPACITY -> R.string.qs_opacity
+        QuickControlAction.GHOST -> R.string.qs_ghost
+        QuickControlAction.SECONDS -> R.string.qs_seconds
+        QuickControlAction.MINI_APP -> R.string.qs_mini
+        QuickControlAction.STOPWATCH -> R.string.qs_stopwatch
+        QuickControlAction.FOCUS -> R.string.qs_focus
+        QuickControlAction.FREEFORM -> R.string.qs_freeform
+        QuickControlAction.FPS -> R.string.qs_fps
+        QuickControlAction.NET_SPEED -> R.string.qs_net
+        QuickControlAction.CROSSHAIR -> R.string.qs_crosshair
+        QuickControlAction.PRAYER -> R.string.qs_prayer
+        QuickControlAction.LOCK -> R.string.qs_lock
+        QuickControlAction.HIDE -> R.string.qs_hide
     }
 }
 

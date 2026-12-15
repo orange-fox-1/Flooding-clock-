@@ -74,13 +74,61 @@ enum class FloatingWidgetMode {
     FOCUS_TIMER
 }
 
+enum class CrosshairStyle {
+    DOT,
+    CROSS,
+    CIRCLE_CROSS,
+    T_CROSS,
+    DIAMOND
+}
+
+enum class QuickControlAction {
+    SIZE_DOWN,
+    SIZE_UP,
+    SHAPE,
+    FONT,
+    GLASS,
+    GLOW,
+    OPACITY,
+    GHOST,
+    SECONDS,
+    MINI_APP,
+    STOPWATCH,
+    FOCUS,
+    FREEFORM,
+    FPS,
+    NET_SPEED,
+    CROSSHAIR,
+    PRAYER,
+    LOCK,
+    HIDE;
+
+    companion object {
+        val defaultControls: List<QuickControlAction> = listOf(
+            SIZE_DOWN,
+            SIZE_UP,
+            MINI_APP,
+            FREEFORM,
+            SECONDS,
+            FPS,
+            LOCK,
+            HIDE
+        )
+    }
+}
+
 enum class MiniAppType {
+    FREEFORM_APPS,
     CALCULATOR,
     STICKY_NOTE,
     MINI_BROWSER,
     UNIT_CONVERTER,
-    TALLY_COUNTER,
-    CHECKLIST
+    CHECKLIST,
+    GOOGLE_TRANSLATE,
+    MESSAGE_READER,
+    FPS_METER,
+    CROSSHAIR,
+    CLIPBOARD
 }
 
 data class MiniTaskItem(
@@ -154,6 +202,10 @@ data class ClockSettings(
     val showAmPm: Boolean = true,
     val dateDisplayMode: DateDisplayMode = DateDisplayMode.DAY_AND_DATE,
     val showBattery: Boolean = true,
+    val showFps: Boolean = false,
+    val showNetSpeed: Boolean = false,
+    val dynamicIslandEnabled: Boolean = true,
+    val dynamicIslandTargetLang: String = "ar",
     val showDivider: Boolean = true,
     val showExpandArrow: Boolean = true,
     val showBorder: Boolean = true,
@@ -191,7 +243,21 @@ data class ClockSettings(
     val autoStartOnBoot: Boolean = false,
     val snapToEdge: Boolean = false,
     val appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    val shortcuts: List<ShortcutApp> = emptyList()
+    val shortcuts: List<ShortcutApp> = emptyList(),
+    val crosshairEnabled: Boolean = false,
+    val crosshairStyle: CrosshairStyle = CrosshairStyle.CIRCLE_CROSS,
+    val crosshairColorArgb: Long = 0xFF34D399L,
+    val crosshairSizeDp: Int = 26,
+    val crosshairStrokeDp: Float = 2.0f,
+    val crosshairAlpha: Float = 0.90f,
+    val prayerReminderEnabled: Boolean = false,
+    val prayerLeadMinutes: Int = 20,
+    val prayerAlwaysShowNext: Boolean = false,
+    val prayerLatitude: Double = Double.NaN,
+    val prayerLongitude: Double = Double.NaN,
+    val prayerCityLabel: String = "",
+    val prayerMethodIndex: Int = 0,
+    val quickControls: List<QuickControlAction> = QuickControlAction.defaultControls
 ) {
     val showDate: Boolean
         get() = dateDisplayMode != DateDisplayMode.HIDDEN

@@ -1,16 +1,8 @@
 package com.example.ui.components
 
-import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.os.Build
-import android.view.ViewGroup
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,34 +31,34 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.ExposurePlus1
+import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.MarkChatRead
 import androidx.compose.material.icons.rounded.Minimize
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,11 +74,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -96,34 +85,43 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
+import com.example.model.ClockSettings
+import com.example.model.CrosshairStyle
+import com.example.model.FreeformWindowSize
+import com.example.model.InstalledAppInfo
 import com.example.model.MiniAppType
 import com.example.model.MiniTaskItem
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.PlusJakartaSansFamily
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
 
 @Composable
 fun FloatingMiniWindow(
     activeApp: MiniAppType,
+    settings: ClockSettings = ClockSettings(),
     noteText: String,
-    counterValue: Int,
-    counterTarget: Int,
     tasks: List<MiniTaskItem>,
-    hapticEnabled: Boolean,
+    showFpsOnClock: Boolean,
+    freeformWindowSize: FreeformWindowSize = FreeformWindowSize.MEDIUM,
     isKeyboardFocusable: Boolean,
     isMinimized: Boolean,
     opacity: Float,
     onSelectApp: (MiniAppType) -> Unit,
     onNoteChange: (String) -> Unit,
-    onCounterChange: (Int) -> Unit,
-    onCounterTargetChange: (Int) -> Unit,
     onTasksChange: (List<MiniTaskItem>) -> Unit,
+    onToggleShowFpsOnClock: (Boolean) -> Unit,
+    onCrosshairToggle: (Boolean) -> Unit = {},
+    onCrosshairStyle: (CrosshairStyle) -> Unit = {},
+    onCrosshairColor: (Long) -> Unit = {},
+    onCrosshairSize: (Int) -> Unit = {},
+    onCrosshairStroke: (Float) -> Unit = {},
+    onCrosshairAlpha: (Float) -> Unit = {},
+    onSelectFreeformWindowSize: (FreeformWindowSize) -> Unit = {},
+    onLaunchAppFreeform: (InstalledAppInfo) -> Unit = {},
     onToggleKeyboardFocus: (Boolean) -> Unit,
     onToggleMinimized: (Boolean) -> Unit,
     onCycleOpacity: () -> Unit,
@@ -171,12 +169,38 @@ fun FloatingMiniWindow(
                 .clickable { onToggleMinimized(false) },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = bubbleIcon,
-                contentDescription = stringResource(R.string.section_mini_apps),
-                tint = Color(0xFF38BDF8),
-                modifier = Modifier.size(26.dp)
-            )
+            if (activeApp == MiniAppType.FPS_METER) {
+                val (fps, refreshRate) = rememberLiveFps()
+                val ratio = fps.toFloat() / refreshRate.coerceAtLeast(30).toFloat()
+                val fpsColor = when {
+                    ratio >= 0.85f -> Color(0xFF34D399)
+                    ratio >= 0.55f -> Color(0xFFFBBF24)
+                    else -> Color(0xFFFB7185)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = fps.toString(),
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = fpsColor
+                    )
+                    Text(
+                        text = "FPS",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 8.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                }
+            } else {
+                Icon(
+                    imageVector = bubbleIcon,
+                    contentDescription = stringResource(R.string.section_mini_apps),
+                    tint = Color(0xFF38BDF8),
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         }
         return
     }
@@ -302,6 +326,16 @@ fun FloatingMiniWindow(
                     .fillMaxWidth()
             ) {
                 when (activeApp) {
+                    MiniAppType.FREEFORM_APPS -> MiniFreeformAppsBody(
+                        windowSize = freeformWindowSize,
+                        isKeyboardFocusable = isKeyboardFocusable,
+                        onSelectWindowSize = onSelectFreeformWindowSize,
+                        onLaunchAppFreeform = { app ->
+                            onLaunchAppFreeform(app)
+                            onToggleMinimized(true)
+                        },
+                        onRequestKeyboard = { currentRequestKeyboard() }
+                    )
                     MiniAppType.CALCULATOR -> MiniCalculatorBody()
                     MiniAppType.STICKY_NOTE -> MiniStickyNoteBody(
                         noteText = noteText,
@@ -314,19 +348,31 @@ fun FloatingMiniWindow(
                         onRequestKeyboard = { currentRequestKeyboard() }
                     )
                     MiniAppType.UNIT_CONVERTER -> MiniUnitConverterBody()
-                    MiniAppType.TALLY_COUNTER -> MiniCounterBody(
-                        counterValue = counterValue,
-                        counterTarget = counterTarget,
-                        hapticEnabled = hapticEnabled,
-                        onCounterChange = onCounterChange,
-                        onTargetChange = onCounterTargetChange
-                    )
                     MiniAppType.CHECKLIST -> MiniChecklistBody(
                         tasks = tasks,
                         isKeyboardFocusable = isKeyboardFocusable,
                         onTasksChange = onTasksChange,
                         onRequestKeyboard = { currentRequestKeyboard() }
                     )
+                    MiniAppType.GOOGLE_TRANSLATE -> MiniGoogleTranslateBody(
+                        isKeyboardFocusable = isKeyboardFocusable,
+                        onRequestKeyboard = { currentRequestKeyboard() }
+                    )
+                    MiniAppType.MESSAGE_READER -> MiniMessageReaderBody()
+                    MiniAppType.FPS_METER -> MiniFpsMeterBody(
+                        showFpsOnClock = showFpsOnClock,
+                        onToggleShowFpsOnClock = onToggleShowFpsOnClock
+                    )
+                    MiniAppType.CROSSHAIR -> MiniCrosshairBody(
+                        settings = settings,
+                        onToggleEnabled = onCrosshairToggle,
+                        onSelectStyle = onCrosshairStyle,
+                        onSelectColor = onCrosshairColor,
+                        onSizeChange = onCrosshairSize,
+                        onStrokeChange = onCrosshairStroke,
+                        onAlphaChange = onCrosshairAlpha
+                    )
+                    MiniAppType.CLIPBOARD -> MiniClipboardBody()
                 }
             }
         }
@@ -372,23 +418,33 @@ fun FloatingMiniWindow(
 
 fun miniAppIconFor(appType: MiniAppType): ImageVector {
     return when (appType) {
+        MiniAppType.FREEFORM_APPS -> Icons.Rounded.Apps
         MiniAppType.CALCULATOR -> Icons.Rounded.Calculate
         MiniAppType.STICKY_NOTE -> Icons.Rounded.EditNote
         MiniAppType.MINI_BROWSER -> Icons.Rounded.Language
         MiniAppType.UNIT_CONVERTER -> Icons.Rounded.SwapHoriz
-        MiniAppType.TALLY_COUNTER -> Icons.Rounded.ExposurePlus1
         MiniAppType.CHECKLIST -> Icons.Rounded.Checklist
+        MiniAppType.GOOGLE_TRANSLATE -> Icons.Rounded.Translate
+        MiniAppType.MESSAGE_READER -> Icons.Rounded.MarkChatRead
+        MiniAppType.FPS_METER -> Icons.Rounded.Speed
+        MiniAppType.CROSSHAIR -> Icons.Rounded.GpsFixed
+        MiniAppType.CLIPBOARD -> Icons.Rounded.ContentPaste
     }
 }
 
 fun miniAppTitleRes(appType: MiniAppType): Int {
     return when (appType) {
+        MiniAppType.FREEFORM_APPS -> R.string.mini_app_freeform
         MiniAppType.CALCULATOR -> R.string.mini_app_calc
         MiniAppType.STICKY_NOTE -> R.string.mini_app_notes
         MiniAppType.MINI_BROWSER -> R.string.mini_app_browser
         MiniAppType.UNIT_CONVERTER -> R.string.mini_app_converter
-        MiniAppType.TALLY_COUNTER -> R.string.mini_app_counter
         MiniAppType.CHECKLIST -> R.string.mini_app_checklist
+        MiniAppType.GOOGLE_TRANSLATE -> R.string.mini_app_translate
+        MiniAppType.MESSAGE_READER -> R.string.mini_app_messages
+        MiniAppType.FPS_METER -> R.string.mini_app_fps
+        MiniAppType.CROSSHAIR -> R.string.mini_app_crosshair
+        MiniAppType.CLIPBOARD -> R.string.mini_app_clipboard
     }
 }
 
@@ -430,7 +486,7 @@ private fun MiniAppTabChip(
 }
 
 @Composable
-private fun MiniHeaderIconBtn(
+internal fun MiniHeaderIconBtn(
     icon: ImageVector,
     tint: Color,
     active: Boolean = false,
@@ -702,248 +758,6 @@ private fun MiniStickyNoteBody(
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun MiniBrowserBody(
-    isKeyboardFocusable: Boolean,
-    onRequestKeyboard: () -> Unit
-) {
-    var urlInput by remember { mutableStateOf("https://www.google.com") }
-    var progress by remember { mutableIntStateOf(0) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    var rendererCrashed by remember { mutableStateOf(false) }
-    var webViewNonce by remember { mutableIntStateOf(0) }
-    val requestKbState by rememberUpdatedState(onRequestKeyboard)
-
-    fun navigateTo(raw: String) {
-        val trimmed = raw.trim()
-        val finalUrl = when {
-            trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
-            trimmed.contains(".") && !trimmed.contains(" ") -> "https://$trimmed"
-            else -> "https://www.google.com/search?q=${android.net.Uri.encode(trimmed)}"
-        }
-        urlInput = finalUrl
-        if (rendererCrashed) {
-            rendererCrashed = false
-            webViewNonce++
-        } else {
-            webViewRef?.loadUrl(finalUrl)
-        }
-    }
-
-    DisposableEffect(webViewNonce) {
-        onDispose {
-            webViewRef?.apply {
-                stopLoading()
-                webChromeClient = null
-                destroy()
-            }
-            webViewRef = null
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF0F172A))
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            listOf(
-                "Google" to "https://www.google.com",
-                "YouTube" to "https://m.youtube.com",
-                "Translate" to "https://translate.google.com",
-                "Wikipedia" to "https://ar.m.wikipedia.org"
-            ).forEach { (title, link) ->
-                Text(
-                    text = title,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF38BDF8),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF1E293B))
-                        .clickable { navigateTo(link) }
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF0F172A))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            MiniHeaderIconBtn(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                tint = Color.White,
-                onClick = {
-                    if (webViewRef?.canGoBack() == true) webViewRef?.goBack()
-                }
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1E293B))
-                    .border(
-                        1.dp,
-                        if (isKeyboardFocusable) Color(0xFF34D399) else Color.Transparent,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            requestKbState()
-                        }
-                    }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            ) {
-                BasicTextField(
-                    value = urlInput,
-                    onValueChange = { urlInput = it },
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        fontSize = 11.5.sp,
-                        color = Color.White
-                    ),
-                    cursorBrush = SolidColor(Color(0xFF38BDF8)),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { navigateTo(urlInput) }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { if (it.isFocused) requestKbState() }
-                )
-            }
-            MiniHeaderIconBtn(
-                icon = Icons.Rounded.Refresh,
-                tint = Color(0xFF38BDF8),
-                onClick = { navigateTo(urlInput) }
-            )
-        }
-
-        if (progress in 1..99 && !rendererCrashed) {
-            LinearProgressIndicator(
-                progress = { progress / 100f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp),
-                color = Color(0xFF38BDF8)
-            )
-        }
-
-        if (rendererCrashed) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .background(Color(0xFF0F172A))
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.mini_browser_crashed),
-                    fontSize = 12.sp,
-                    color = Color(0xFFCBD5E1)
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF0EA5E9))
-                        .clickable {
-                            rendererCrashed = false
-                            webViewNonce++
-                        }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.mini_browser_reload),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
-                }
-            }
-        } else {
-            key(webViewNonce) {
-                AndroidView(
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                // Keep renderer active while hosted in a Service overlay window
-                                setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
-                            }
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.useWideViewPort = true
-                            settings.loadWithOverviewMode = true
-                            settings.builtInZoomControls = true
-                            settings.displayZoomControls = false
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(
-                                    view: WebView?,
-                                    request: WebResourceRequest?
-                                ): Boolean = false
-
-                                override fun onPageFinished(view: WebView?, url: String?) {
-                                    url?.let { urlInput = it }
-                                }
-
-                                override fun onRenderProcessGone(
-                                    view: WebView?,
-                                    detail: RenderProcessGoneDetail?
-                                ): Boolean {
-                                    rendererCrashed = true
-                                    webViewRef = null
-                                    view?.let {
-                                        it.stopLoading()
-                                        (it.parent as? ViewGroup)?.removeView(it)
-                                        it.destroy()
-                                    }
-                                    return true
-                                }
-                            }
-                            webChromeClient = object : WebChromeClient() {
-                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                    progress = newProgress
-                                }
-                            }
-                            loadUrl(urlInput)
-                            webViewRef = this
-                        }
-                    },
-                    onRelease = { view ->
-                        view.stopLoading()
-                        view.webChromeClient = null
-                        view.destroy()
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                )
-            }
-        }
-    }
-}
 
 private enum class ConverterCategory(val titleRes: Int) {
     LENGTH(R.string.mini_conv_length),
@@ -1180,139 +994,6 @@ private fun MiniUnitConverterBody() {
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiniCounterBody(
-    counterValue: Int,
-    counterTarget: Int,
-    hapticEnabled: Boolean,
-    onCounterChange: (Int) -> Unit,
-    onTargetChange: (Int) -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    val targets = listOf(33, 99, 100, 0)
-    val reached = counterTarget > 0 && counterValue >= counterTarget
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // Target Selector Chips
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.mini_counter_target) + ":",
-                fontSize = 10.sp,
-                color = Color(0xFF94A3B8)
-            )
-            targets.forEach { target ->
-                val selected = counterTarget == target
-                Text(
-                    text = if (target == 0) stringResource(R.string.mini_counter_free) else target.toString(),
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (selected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.78f),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) Color(0xFF38BDF8).copy(alpha = 0.22f) else Color(0xFF1E293B))
-                        .clickable { onTargetChange(target) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
-        }
-
-        if (counterTarget > 0) {
-            val pct = (counterValue.toFloat() / counterTarget.toFloat()).coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { pct },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(CircleShape),
-                color = if (reached) Color(0xFF34D399) else Color(0xFF38BDF8),
-                trackColor = Color(0xFF1E293B)
-            )
-        }
-
-        // Giant Tap-to-Count Card
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (reached) Color(0xFF064E3B).copy(alpha = 0.55f) else Color(0xFF131D31))
-                .border(
-                    1.2.dp,
-                    if (reached) Color(0xFF34D399) else Color(0xFF38BDF8).copy(alpha = 0.45f),
-                    RoundedCornerShape(16.dp)
-                )
-                .clickable {
-                    val next = counterValue + 1
-                    onCounterChange(next)
-                    if (hapticEnabled && (counterTarget == 0 || next == counterTarget || next % 33 == 0)) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    }
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = counterValue.toString(),
-                    fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 36.sp,
-                    color = if (reached) Color(0xFF34D399) else Color.White
-                )
-                Text(
-                    text = if (reached) {
-                        stringResource(R.string.mini_counter_goal_done)
-                    } else {
-                        stringResource(R.string.mini_counter_tap)
-                    },
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (reached) Color(0xFF34D399) else Color(0xFF38BDF8)
-                )
-            }
-        }
-
-        // Quick Controls Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            listOf(
-                "-1" to { onCounterChange((counterValue - 1).coerceAtLeast(0)) },
-                "+5" to { onCounterChange(counterValue + 5) },
-                "0" to { onCounterChange(0) }
-            ).forEach { (label, action) ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (label == "0") Color(0xFF7F1D1D).copy(alpha = 0.55f) else Color(0xFF1E293B))
-                        .clickable(onClick = action)
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (label == "0") "Reset" else label,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
                 }
             }
         }

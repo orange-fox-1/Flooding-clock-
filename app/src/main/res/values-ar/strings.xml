@@ -103,6 +103,8 @@
     <string name="label_show_seconds_desc">تحديث كل ثانية بدلاً من كل دقيقة</string>
     <string name="label_show_battery">إظهار نسبة البطارية (%)</string>
     <string name="label_show_battery_desc">يعرض نسبة البطارية وأيقونة الشحن بجانب الساعة</string>
+    <string name="label_show_fps">إظهار قارئ الـ FPS في الساعة</string>
+    <string name="label_show_fps_desc">يعرض معدل الإطارات الحي (FPS) بجانب مؤشر البطارية داخل الساعة</string>
     <string name="label_show_date_toggle">إظهار التاريخ واليوم</string>
     <string name="label_show_date_toggle_desc">تفعيل أو حذف التاريخ من الساعة العائمة مباشرة</string>
     <string name="label_show_ampm">إظهار ص / م</string>
@@ -235,6 +237,7 @@
     <string name="freeform_size_large">كبيرة</string>
     <string name="freeform_quick_launch_hint">اضغط على أي تطبيق لفتحه فوراً في نافذة عائمة مصغرة:</string>
     <string name="action_pick_freeform_apps">اختر تطبيقات للنافذة الحرة</string>
+    <string name="action_open_freeform_drawer">قائمة النوافذ الحرة</string>
     <string name="freeform_os_hint">لكي تفتح التطبيقات كنافذة مصغرة على هذا الجهاز، فعّل خيار «تفعيل النوافذ الحرة» (Enable freeform windows) من خيارات المطور.</string>
     <string name="action_enable_freeform_os">فتح خيارات المطور</string>
 
@@ -268,18 +271,34 @@
     <!-- Simultaneous Floating Mini-Windows -->
     <string name="section_mini_apps">نوافذ عائمة مصغرة فورية</string>
     <string name="mini_apps_desc">يفتح نوافذ مصغرة حقيقية فوق أي تطبيق في نفس الوقت مع السحب وتغيير الحجم.</string>
+    <string name="notif_listener_label">قارئ الرسائل — الساعة العائمة</string>
+    <string name="accessibility_screen_translate_label">ترجمة الشاشة — الساعة العائمة</string>
+    <string name="accessibility_screen_translate_desc">يقرأ النصوص الظاهرة على الشاشة فقط عند ضغطك على زر ترجمة الشاشة داخل المترجم العائم.</string>
+
+    <string name="mini_app_freeform">نافذة حرة</string>
     <string name="mini_app_calc">الحاسبة</string>
     <string name="mini_app_notes">ملاحظة</string>
     <string name="mini_app_browser">متصفح</string>
     <string name="mini_app_converter">محول وحدات</string>
-    <string name="mini_app_counter">عداد</string>
     <string name="mini_app_checklist">مهام</string>
+    <string name="mini_app_translate">مترجم جوجل</string>
+    <string name="mini_app_messages">قارئ الرسائل</string>
+    <string name="mini_app_fps">قارئ FPS</string>
+    <string name="mini_app_crosshair">مؤشر التصويب</string>
+    <string name="mini_app_clipboard">الحافظة</string>
+    <string name="mini_freeform_search_hint">ابحث عن تطبيق لفتحه مصغراً…</string>
+    <string name="mini_freeform_xiaomi_perm_hint">اسمح بإذن «عرض النوافذ المنبثقة أثناء التشغيل في الخلفية» لتفتح التطبيقات في نافذة حرة فوق أي شاشة.</string>
     <string name="mini_window_drag_hint">اسحب من هنا</string>
     <string name="mini_cd_keyboard">تفعيل أو إيقاف الكيبورد</string>
     <string name="mini_cd_opacity">تغيير شفافية النافذة</string>
     <string name="mini_cd_minimize">تصغير إلى فقاعة</string>
     <string name="mini_cd_close">إغلاق النافذة</string>
-    <string name="mini_browser_url_hint">اكتب رابطاً أو ابحث…</string>
+    <string name="mini_browser_url_hint">ابحث في جوجل أو اكتب رابطاً…</string>
+    <string name="mini_browser_search_go">بحث</string>
+    <string name="mini_browser_home_title">المتصفح السريع</string>
+    <string name="mini_browser_home_sub">ابحث في الويب أو افتح المواقع أو ترجم الصفحة مباشرة</string>
+    <string name="mini_browser_recent">الأخيرة</string>
+    <string name="mini_browser_url_copied">تم نسخ الرابط</string>
     <string name="mini_browser_crashed">توقف المتصفح مؤقتاً لتوفير الذاكرة</string>
     <string name="mini_browser_reload">إعادة تحميل</string>
     <string name="mini_note_hint">اكتب ملاحظة سريعة تطفو معك…</string>
@@ -292,15 +311,85 @@
     <string name="mini_conv_speed">السرعة</string>
     <string name="mini_conv_data">البيانات</string>
     <string name="mini_conv_swap">تبديل</string>
-    <string name="mini_counter_target">الهدف</string>
-    <string name="mini_counter_free">حر</string>
-    <string name="mini_counter_tap">اضغط +1</string>
-    <string name="mini_counter_goal_done">تم بلوغ الهدف!</string>
     <string name="mini_task_hint">أضف مهمة سريعة…</string>
     <string name="mini_task_add">إضافة</string>
     <string name="mini_task_clear_done">مسح المنجز</string>
     <string name="mini_task_empty">لا توجد مهام حالياً، أضف واحدة بالأعلى!</string>
+    <string name="mini_translate_screen_btn">ترجمة الشاشة</string>
+    <string name="mini_translate_paste">لصق</string>
+    <string name="mini_translate_input_hint">اكتب نصاً أو التقط نص الشاشة…</string>
+    <string name="mini_translate_perm_prompt">فعّل خدمة قراءة الشاشة لترجمة النصوص الظاهرة فوق أي تطبيق مباشرة.</string>
+    <string name="mini_translate_enable_btn">تفعيل</string>
+    <string name="mini_translate_screen_blocks">على الشاشة:</string>
+    <string name="mini_translate_no_screen_text">لم يتم العثور على نص مقروء على الشاشة</string>
+    <string name="mini_translate_clipboard_empty">الحافظة فارغة</string>
+    <string name="mini_translate_copied">تم نسخ الترجمة</string>
+    <string name="mini_translate_error">تعذرت الترجمة، تأكد من الاتصال بالإنترنت.</string>
+    <string name="mini_translate_retry">إعادة المحاولة</string>
+    <string name="mini_translate_output_hint">ستظهر الترجمة هنا تلقائياً…</string>
+    <string name="mini_msg_auto_translate">ترجمة تلقائية</string>
+    <string name="mini_msg_auto_speak">قراءة تلقائية</string>
+    <string name="mini_msg_stop_speak">إيقاف القراءة</string>
+    <string name="mini_msg_clear">مسح الرسائل</string>
+    <string name="mini_msg_perm_title">مطلوب إذن قراءة الإشعارات</string>
+    <string name="mini_msg_perm_desc">امنح إذن الوصول للإشعارات ليعرض القارئ العائم الرسائل الواردة ويترجمها ويقرأها لك.</string>
+    <string name="mini_msg_enable_btn">تفعيل القارئ</string>
+    <string name="mini_msg_empty">في انتظار وصول الرسائل والإشعارات الجديدة…</string>
+    <string name="mini_msg_speak">قراءة صوتية</string>
+    <string name="mini_msg_copy">نسخ</string>
+    <string name="mini_msg_copied">تم نسخ الرسالة</string>
+    <string name="mini_fps_pin_clock">إظهار الـ FPS بجانب البطارية</string>
+    <string name="mini_fps_reset">تصفير الإحصائيات</string>
+    <string name="mini_fps_min">الأدنى</string>
+    <string name="mini_fps_avg">المتوسط</string>
+    <string name="mini_fps_max">الأعلى</string>
+    <string name="mini_fps_hot">دافئ</string>
+    <string name="mini_fps_cool">ممتاز</string>
     <string name="system_freeform_subtitle">التطبيقات الخارجية (وضع النظام Freeform)</string>
+
+    <!-- Crosshair & Clipboard Mini-Apps -->
+    <string name="crosshair_enable_label">مؤشر تصويب بمنتصف الشاشة</string>
+    <string name="crosshair_enable_desc">يظهر فوق الألعاب بدون حجب اللمس نهائياً</string>
+    <string name="crosshair_style_label">شكل المؤشر</string>
+    <string name="crosshair_color_label">اللون</string>
+    <string name="crosshair_size_label">الحجم: %1$d dp</string>
+    <string name="crosshair_stroke_label">السمك</string>
+    <string name="crosshair_alpha_label">الشفافية: %1$d%%</string>
+    <string name="clipboard_capture_btn">التقاط الحافظة</string>
+    <string name="clipboard_clear_btn">مسح غير المثبت</string>
+    <string name="clipboard_empty">لا توجد نصوص محفوظة بعد. انسخ أي نص أو اضغط التقاط.</string>
+    <string name="clipboard_translate_btn">ترجمة</string>
+    <string name="clipboard_copied_msg">تم النسخ للحافظة</string>
+
+    <!-- Dynamic Island, Net Speed & Prayer Times -->
+    <string name="label_dynamic_island">الجزيرة التفاعلية للرسائل</string>
+    <string name="label_dynamic_island_desc">توسيع الساعة تلقائياً ببطاقة تحتوي الرسالة مترجمة فور وصولها</string>
+    <string name="island_open_freeform">فتح</string>
+    <string name="label_show_net_speed">عرض سرعة الإنترنت الحية</string>
+    <string name="label_show_net_speed_desc">يعرض سرعة الشبكة KB/s أو MB/s بجانب البطارية</string>
+
+    <string name="section_prayer_times">مواقيت الصلاة والتنبيه المسبق</string>
+    <string name="prayer_enable_title">إظهار تنبيه الصلاة على الساعة</string>
+    <string name="prayer_enable_desc">يظهر موعد الصلاة على الساعة العائمة قبلها بالمدة التي تحددها</string>
+    <string name="prayer_lead_label">الظهور قبل الصلاة بـ</string>
+    <string name="prayer_lead_value">%1$d دقيقة</string>
+    <string name="prayer_always_next_title">عرض الصلاة القادمة دائماً</string>
+    <string name="prayer_always_next_desc">إبقاء موعد الصلاة القادمة ظاهراً طول اليوم بدلاً من وقت التنبيه فقط</string>
+    <string name="prayer_method_label">طريقة الحساب</string>
+    <string name="prayer_method_egypt">المصرية</string>
+    <string name="prayer_method_makkah">أم القرى</string>
+    <string name="prayer_method_mwl">رابطة العالم</string>
+    <string name="prayer_method_isna">أمريكا الشمالية</string>
+    <string name="prayer_detect_location">تحديد موقعي</string>
+    <string name="prayer_location_label">الموقع: %1$s</string>
+    <string name="prayer_location_updated">تم تحديث الموقع: %1$s</string>
+    <string name="prayer_location_fallback">تقدير تلقائي حسب التوقيت (%1$s)</string>
+    <string name="prayer_fajr">الفجر</string>
+    <string name="prayer_dhuhr">الظهر</string>
+    <string name="prayer_asr">العصر</string>
+    <string name="prayer_maghrib">المغرب</string>
+    <string name="prayer_isha">العشاء</string>
+    <string name="prayer_in_minutes">باقي %1$d د</string>
 
     <!-- New Smart Overlay Settings -->
     <string name="label_pulse_colon">وميض نقطتي الساعة</string>
@@ -322,12 +411,28 @@
     <string name="qs_ghost">شبحي</string>
     <string name="qs_seconds">ثواني</string>
     <string name="qs_mini">مصغر</string>
+    <string name="qs_freeform">نافذة حرة</string>
     <string name="qs_stopwatch">إيقاف</string>
     <string name="qs_focus">تركيز</string>
+    <string name="qs_fps">FPS</string>
+    <string name="qs_net">النت</string>
+    <string name="qs_crosshair">تصويب</string>
+    <string name="qs_prayer">الصلاة</string>
     <string name="qs_lock">قفل</string>
     <string name="qs_studio">المحرر</string>
     <string name="qs_hide">إخفاء</string>
     <string name="qs_done">تم</string>
+    <string name="qs_edit">تعديل</string>
+    <string name="qs_reset">الافتراضي</string>
+    <string name="qs_active_edit_hint">اضغط للحذف:</string>
+    <string name="qs_add_section_hint">اضغط للإضافة:</string>
+    <string name="qs_empty_hint">لا توجد أزرار حالياً، اضغط تعديل للإضافة.</string>
+    <string name="section_customize_qs">تخصيص أدوات الإعدادات السريعة</string>
+    <string name="customize_qs_desc">أضف أو احذف أو رتّب الأزرار التي تظهر عند الضغط المطول على الساعة العائمة.</string>
+    <string name="customize_qs_active">الأزرار الظاهرة (%1$d)</string>
+    <string name="customize_qs_available">متاح للإضافة (%1$d)</string>
+    <string name="customize_qs_all_added">كل الأزرار مضافة حالياً</string>
+    <string name="customize_qs_reset">استعادة الافتراضي</string>
 
     <!-- Feedback -->
     <string name="msg_position_reset">تم توسيط موضع الساعة</string>

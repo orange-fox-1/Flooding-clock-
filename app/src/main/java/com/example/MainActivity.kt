@@ -309,6 +309,7 @@ fun FloatingClockApp(
                                 composable(NavRoutes.CONTROL_CENTER) {
                                     ControlCenterScreen(
                                         settings = settings,
+                                        installedApps = installedApps,
                                         isServiceRunning = isServiceRunning,
                                         hasOverlayPermission = hasOverlayPermission,
                                         hasNotificationPermission = hasNotificationPermission,
@@ -366,6 +367,11 @@ fun FloatingClockApp(
                                                 requestOverlayPermission()
                                             }
                                         },
+                                        onSetPrayerReminderEnabled = viewModel::setPrayerReminderEnabled,
+                                        onSetPrayerLeadMinutes = viewModel::setPrayerLeadMinutes,
+                                        onSetPrayerAlwaysShowNext = viewModel::setPrayerAlwaysShowNext,
+                                        onSetPrayerMethodIndex = viewModel::setPrayerMethodIndex,
+                                        onRefreshPrayerLocation = viewModel::refreshPrayerLocationIfPermitted,
                                         onRequestOverlayPermission = requestOverlayPermission,
                                         onRequestNotificationPermission = requestNotificationPermission,
                                         onShortcutClick = { shortcut ->
@@ -406,6 +412,8 @@ fun FloatingClockApp(
                                         onSetShowAmPm = viewModel::setShowAmPm,
                                         onSetDateDisplayMode = viewModel::setDateDisplayMode,
                                         onSetShowBattery = viewModel::setShowBattery,
+                                        onSetShowFps = viewModel::setShowFps,
+                                        onSetShowNetSpeed = viewModel::setShowNetSpeed,
                                         onSetShowDivider = viewModel::setShowDivider,
                                         onSetShowExpandArrow = viewModel::setShowExpandArrow,
                                         onSetShowBorder = viewModel::setShowBorder,
@@ -457,6 +465,15 @@ fun FloatingClockApp(
                                         onSetPositionLocked = viewModel::setPositionLocked,
                                         onSetShowSeconds = viewModel::setShowSeconds,
                                         onSetShowBattery = viewModel::setShowBattery,
+                                        onSetShowFps = viewModel::setShowFps,
+                                        onSetShowNetSpeed = viewModel::setShowNetSpeed,
+                                        onSetDynamicIslandEnabled = viewModel::setDynamicIslandEnabled,
+                                        onSetPrayerReminderEnabled = viewModel::setPrayerReminderEnabled,
+                                        onSetPrayerLeadMinutes = viewModel::setPrayerLeadMinutes,
+                                        onAddQuickControl = viewModel::addQuickControl,
+                                        onRemoveQuickControl = viewModel::removeQuickControl,
+                                        onMoveQuickControl = viewModel::moveQuickControl,
+                                        onResetQuickControls = viewModel::resetQuickControls,
                                         onSetShowDate = { show ->
                                             viewModel.setDateDisplayMode(
                                                 if (show) com.example.model.DateDisplayMode.DAY_AND_DATE

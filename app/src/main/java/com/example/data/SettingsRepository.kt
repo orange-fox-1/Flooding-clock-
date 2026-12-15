@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -18,9 +19,11 @@ import com.example.model.ClockLayoutMode
 import com.example.model.ClockSettings
 import com.example.model.ClockShape
 import com.example.model.ClockVisualTheme
+import com.example.model.CrosshairStyle
 import com.example.model.DateDisplayMode
 import com.example.model.FreeformWindowSize
 import com.example.model.MiniTaskItem
+import com.example.model.QuickControlAction
 import com.example.model.ShortcutApp
 import com.example.model.ShortcutIconShape
 import com.example.model.UserCustomTheme
@@ -59,6 +62,7 @@ class SettingsRepository private constructor(private val context: Context) {
         val DATE_DISPLAY_MODE = stringPreferencesKey("date_display_mode")
         val SHOW_DATE_LEGACY = booleanPreferencesKey("show_date")
         val SHOW_BATTERY = booleanPreferencesKey("show_battery")
+        val SHOW_FPS = booleanPreferencesKey("show_fps")
         val SHOW_DIVIDER = booleanPreferencesKey("show_divider")
         val SHOW_EXPAND_ARROW = booleanPreferencesKey("show_expand_arrow")
         val SHOW_BORDER = booleanPreferencesKey("show_border")
@@ -98,6 +102,23 @@ class SettingsRepository private constructor(private val context: Context) {
         val SNAP_TO_EDGE = booleanPreferencesKey("snap_to_edge")
         val APP_THEME_MODE = stringPreferencesKey("app_theme_mode")
         val SHORTCUTS_JSON = stringPreferencesKey("shortcuts_json")
+        val SHOW_NET_SPEED = booleanPreferencesKey("show_net_speed")
+        val DYNAMIC_ISLAND_ENABLED = booleanPreferencesKey("dynamic_island_enabled")
+        val DYNAMIC_ISLAND_TARGET_LANG = stringPreferencesKey("dynamic_island_target_lang")
+        val CROSSHAIR_ENABLED = booleanPreferencesKey("crosshair_enabled")
+        val CROSSHAIR_STYLE = stringPreferencesKey("crosshair_style")
+        val CROSSHAIR_COLOR = longPreferencesKey("crosshair_color")
+        val CROSSHAIR_SIZE_DP = intPreferencesKey("crosshair_size_dp")
+        val CROSSHAIR_STROKE_DP = floatPreferencesKey("crosshair_stroke_dp")
+        val CROSSHAIR_ALPHA = floatPreferencesKey("crosshair_alpha")
+        val PRAYER_REMINDER_ENABLED = booleanPreferencesKey("prayer_reminder_enabled")
+        val PRAYER_LEAD_MINUTES = intPreferencesKey("prayer_lead_minutes")
+        val PRAYER_ALWAYS_SHOW_NEXT = booleanPreferencesKey("prayer_always_show_next")
+        val PRAYER_LATITUDE = doublePreferencesKey("prayer_latitude")
+        val PRAYER_LONGITUDE = doublePreferencesKey("prayer_longitude")
+        val PRAYER_CITY_LABEL = stringPreferencesKey("prayer_city_label")
+        val PRAYER_METHOD_INDEX = intPreferencesKey("prayer_method_index")
+        val QUICK_CONTROLS_JSON = stringPreferencesKey("quick_controls_json")
     }
 
     val settingsFlow: Flow<ClockSettings> = context.floatingClockDataStore.data
@@ -139,6 +160,10 @@ class SettingsRepository private constructor(private val context: Context) {
                 showAmPm = prefs[Keys.SHOW_AM_PM] ?: true,
                 dateDisplayMode = dateMode,
                 showBattery = prefs[Keys.SHOW_BATTERY] ?: true,
+                showFps = prefs[Keys.SHOW_FPS] ?: false,
+                showNetSpeed = prefs[Keys.SHOW_NET_SPEED] ?: false,
+                dynamicIslandEnabled = prefs[Keys.DYNAMIC_ISLAND_ENABLED] ?: true,
+                dynamicIslandTargetLang = prefs[Keys.DYNAMIC_ISLAND_TARGET_LANG] ?: "ar",
                 showDivider = prefs[Keys.SHOW_DIVIDER] ?: true,
                 showExpandArrow = prefs[Keys.SHOW_EXPAND_ARROW] ?: true,
                 showBorder = prefs[Keys.SHOW_BORDER] ?: true,
@@ -176,7 +201,21 @@ class SettingsRepository private constructor(private val context: Context) {
                 autoStartOnBoot = prefs[Keys.AUTO_START_ON_BOOT] ?: false,
                 snapToEdge = prefs[Keys.SNAP_TO_EDGE] ?: false,
                 appThemeMode = parseEnum(prefs[Keys.APP_THEME_MODE], AppThemeMode.SYSTEM),
-                shortcuts = decodeShortcuts(prefs[Keys.SHORTCUTS_JSON])
+                shortcuts = decodeShortcuts(prefs[Keys.SHORTCUTS_JSON]),
+                crosshairEnabled = prefs[Keys.CROSSHAIR_ENABLED] ?: false,
+                crosshairStyle = parseEnum(prefs[Keys.CROSSHAIR_STYLE], CrosshairStyle.CIRCLE_CROSS),
+                crosshairColorArgb = prefs[Keys.CROSSHAIR_COLOR] ?: 0xFF34D399L,
+                crosshairSizeDp = (prefs[Keys.CROSSHAIR_SIZE_DP] ?: 26).coerceIn(12, 64),
+                crosshairStrokeDp = (prefs[Keys.CROSSHAIR_STROKE_DP] ?: 2.0f).coerceIn(1.0f, 5.0f),
+                crosshairAlpha = (prefs[Keys.CROSSHAIR_ALPHA] ?: 0.90f).coerceIn(0.20f, 1.0f),
+                prayerReminderEnabled = prefs[Keys.PRAYER_REMINDER_ENABLED] ?: false,
+                prayerLeadMinutes = (prefs[Keys.PRAYER_LEAD_MINUTES] ?: 20).coerceIn(1, 120),
+                prayerAlwaysShowNext = prefs[Keys.PRAYER_ALWAYS_SHOW_NEXT] ?: false,
+                prayerLatitude = prefs[Keys.PRAYER_LATITUDE] ?: Double.NaN,
+                prayerLongitude = prefs[Keys.PRAYER_LONGITUDE] ?: Double.NaN,
+                prayerCityLabel = prefs[Keys.PRAYER_CITY_LABEL] ?: "",
+                prayerMethodIndex = (prefs[Keys.PRAYER_METHOD_INDEX] ?: 0).coerceIn(0, 3),
+                quickControls = decodeQuickControls(prefs[Keys.QUICK_CONTROLS_JSON])
             )
         }
 
@@ -265,6 +304,82 @@ class SettingsRepository private constructor(private val context: Context) {
 
     suspend fun setShowBattery(showBattery: Boolean) {
         context.floatingClockDataStore.edit { it[Keys.SHOW_BATTERY] = showBattery }
+    }
+
+    suspend fun setShowFps(showFps: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.SHOW_FPS] = showFps }
+    }
+
+    suspend fun setShowNetSpeed(showNetSpeed: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.SHOW_NET_SPEED] = showNetSpeed }
+    }
+
+    suspend fun setDynamicIslandEnabled(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.DYNAMIC_ISLAND_ENABLED] = enabled }
+    }
+
+    suspend fun setDynamicIslandTargetLang(langCode: String) {
+        context.floatingClockDataStore.edit { it[Keys.DYNAMIC_ISLAND_TARGET_LANG] = langCode.ifBlank { "ar" } }
+    }
+
+    suspend fun setCrosshairEnabled(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.CROSSHAIR_ENABLED] = enabled }
+    }
+
+    suspend fun setCrosshairStyle(style: CrosshairStyle) {
+        context.floatingClockDataStore.edit { it[Keys.CROSSHAIR_STYLE] = style.name }
+    }
+
+    suspend fun setCrosshairColor(colorArgb: Long) {
+        context.floatingClockDataStore.edit { it[Keys.CROSSHAIR_COLOR] = colorArgb }
+    }
+
+    suspend fun setCrosshairSizeDp(sizeDp: Int) {
+        context.floatingClockDataStore.edit { it[Keys.CROSSHAIR_SIZE_DP] = sizeDp.coerceIn(12, 64) }
+    }
+
+    suspend fun setCrosshairStrokeDp(strokeDp: Float) {
+        context.floatingClockDataStore.edit { it[Keys.CROSSHAIR_STROKE_DP] = strokeDp.coerceIn(1.0f, 5.0f) }
+    }
+
+    suspend fun setCrosshairAlpha(alpha: Float) {
+        context.floatingClockDataStore.edit { it[Keys.CROSSHAIR_ALPHA] = alpha.coerceIn(0.20f, 1.0f) }
+    }
+
+    suspend fun setPrayerReminderEnabled(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.PRAYER_REMINDER_ENABLED] = enabled }
+    }
+
+    suspend fun setPrayerLeadMinutes(minutes: Int) {
+        context.floatingClockDataStore.edit { it[Keys.PRAYER_LEAD_MINUTES] = minutes.coerceIn(1, 120) }
+    }
+
+    suspend fun setPrayerAlwaysShowNext(alwaysShow: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.PRAYER_ALWAYS_SHOW_NEXT] = alwaysShow }
+    }
+
+    suspend fun setPrayerMethodIndex(methodIndex: Int) {
+        context.floatingClockDataStore.edit { it[Keys.PRAYER_METHOD_INDEX] = methodIndex.coerceIn(0, 3) }
+    }
+
+    suspend fun setPrayerLocation(latitude: Double, longitude: Double, cityLabel: String) {
+        context.floatingClockDataStore.edit {
+            it[Keys.PRAYER_LATITUDE] = latitude
+            it[Keys.PRAYER_LONGITUDE] = longitude
+            it[Keys.PRAYER_CITY_LABEL] = cityLabel.take(60)
+        }
+    }
+
+    suspend fun setQuickControls(actions: List<QuickControlAction>) {
+        context.floatingClockDataStore.edit {
+            it[Keys.QUICK_CONTROLS_JSON] = encodeQuickControls(actions.distinct())
+        }
+    }
+
+    suspend fun resetQuickControls() {
+        context.floatingClockDataStore.edit {
+            it[Keys.QUICK_CONTROLS_JSON] = encodeQuickControls(QuickControlAction.defaultControls)
+        }
     }
 
     suspend fun setShowDivider(showDivider: Boolean) {
@@ -736,6 +851,7 @@ class SettingsRepository private constructor(private val context: Context) {
             prefs[Keys.TAP_CLOCK_TOGGLES_SHORTCUTS] = true
             prefs[Keys.AUTO_COLLAPSE_SHORTCUTS] = true
             prefs[Keys.SNAP_TO_EDGE] = false
+            prefs[Keys.QUICK_CONTROLS_JSON] = encodeQuickControls(QuickControlAction.defaultControls)
         }
     }
 
@@ -922,6 +1038,23 @@ class SettingsRepository private constructor(private val context: Context) {
             } catch (_: Exception) {
                 emptyList()
             }
+        }
+
+        internal fun encodeQuickControls(actions: List<QuickControlAction>): String {
+            return actions.distinct().joinToString(",") { it.name }
+        }
+
+        internal fun decodeQuickControls(raw: String?): List<QuickControlAction> {
+            if (raw == null) return QuickControlAction.defaultControls
+            if (raw.isBlank()) return emptyList()
+            return raw.split(",")
+                .asSequence()
+                .mapNotNull { token ->
+                    val trimmed = token.trim()
+                    QuickControlAction.entries.firstOrNull { it.name == trimmed }
+                }
+                .distinct()
+                .toList()
         }
     }
 }

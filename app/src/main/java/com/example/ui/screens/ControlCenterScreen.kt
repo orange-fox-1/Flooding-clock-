@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -37,12 +42,15 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.core.content.ContextCompat
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -60,8 +68,11 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,12 +91,15 @@ import com.example.R
 import com.example.model.ClockSettings
 import com.example.model.ClockVisualTheme
 import com.example.model.FreeformWindowSize
+import com.example.model.InstalledAppInfo
 import com.example.model.MiniAppType
 import com.example.model.ShortcutApp
 import com.example.model.UserCustomTheme
 import com.example.ui.components.ClockThemeCatalog
 import com.example.ui.components.HyperCard
 import com.example.ui.components.HyperSectionTitle
+import com.example.ui.components.HyperSliderRow
+import com.example.ui.components.HyperToggleRow
 import com.example.ui.components.LivePreviewStage
 import com.example.ui.components.ThemePreviewCard
 import com.example.ui.components.clockFontFamilyFor
@@ -96,10 +110,19 @@ import com.example.ui.components.toSafeBitmap
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusEmerald
 import com.example.util.PermissionUtils
+import com.example.util.PrayerTimeCalculator
+import com.example.util.PrayerType
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun ControlCenterScreen(
     settings: ClockSettings,
+    installedApps: List<InstalledAppInfo> = emptyList(),
     isServiceRunning: Boolean,
     hasOverlayPermission: Boolean,
     hasNotificationPermission: Boolean,
@@ -115,12 +138,18 @@ fun ControlCenterScreen(
     onSetLaunchInFreeformMode: (Boolean) -> Unit,
     onSetFreeformWindowSize: (FreeformWindowSize) -> Unit,
     onLaunchAppFreeform: (ShortcutApp) -> Unit,
+    onLaunchInstalledAppFreeform: (InstalledAppInfo) -> Unit = {},
     onOpenMiniApp: (MiniAppType) -> Unit,
     onToggleGhostMode: (Boolean) -> Unit,
     onOpenShortcuts: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     onSetFocusTimerMinutes: (Int) -> Unit,
     onStartFocusTimer: (Int) -> Unit,
+    onSetPrayerReminderEnabled: (Boolean) -> Unit = {},
+    onSetPrayerLeadMinutes: (Int) -> Unit = {},
+    onSetPrayerAlwaysShowNext: (Boolean) -> Unit = {},
+    onSetPrayerMethodIndex: (Int) -> Unit = {},
+    onRefreshPrayerLocation: () -> Boolean = { false },
     onRequestOverlayPermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onShortcutClick: (ShortcutApp) -> Unit,
@@ -174,9 +203,11 @@ fun ControlCenterScreen(
         item {
             FreeformHubCard(
                 settings = settings,
+                installedApps = installedApps,
                 onSetFreeformEnabled = onSetLaunchInFreeformMode,
                 onSetWindowSize = onSetFreeformWindowSize,
                 onLaunchAppFreeform = onLaunchAppFreeform,
+                onLaunchInstalledAppFreeform = onLaunchInstalledAppFreeform,
                 onOpenMiniApp = onOpenMiniApp,
                 onOpenShortcuts = onOpenShortcuts,
                 onOpenDeveloperOptions = onOpenDeveloperOptions,
@@ -190,6 +221,18 @@ fun ControlCenterScreen(
                 selectedMinutes = settings.focusTimerMinutes,
                 onSelectMinutes = onSetFocusTimerMinutes,
                 onStartFocusTimer = { onStartFocusTimer(settings.focusTimerMinutes) }
+            )
+        }
+
+        // Prayer Times & Customizable Pre-Alert Duration
+        item {
+            PrayerTimesCard(
+                settings = settings,
+                onSetEnabled = onSetPrayerReminderEnabled,
+                onSetLeadMinutes = onSetPrayerLeadMinutes,
+                onSetAlwaysShowNext = onSetPrayerAlwaysShowNext,
+                onSetMethodIndex = onSetPrayerMethodIndex,
+                onRefreshLocation = onRefreshPrayerLocation
             )
         }
 
@@ -386,9 +429,11 @@ private fun QuickThemesStripCard(
 @Composable
 private fun FreeformHubCard(
     settings: ClockSettings,
+    installedApps: List<InstalledAppInfo>,
     onSetFreeformEnabled: (Boolean) -> Unit,
     onSetWindowSize: (FreeformWindowSize) -> Unit,
     onLaunchAppFreeform: (ShortcutApp) -> Unit,
+    onLaunchInstalledAppFreeform: (InstalledAppInfo) -> Unit,
     onOpenMiniApp: (MiniAppType) -> Unit,
     onOpenShortcuts: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
@@ -397,6 +442,9 @@ private fun FreeformHubCard(
     val context = LocalContext.current
     val systemFreeformReady = remember(settings.launchInFreeformMode) {
         PermissionUtils.isSystemFreeformReady(context)
+    }
+    val needsXiaomiPopupPerm = remember(settings.launchInFreeformMode) {
+        PermissionUtils.isXiaomiDevice() && !PermissionUtils.hasXiaomiBackgroundPopupPermission(context)
     }
 
     HyperCard {
@@ -575,7 +623,17 @@ private fun FreeformHubCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (settings.shortcuts.isNotEmpty()) {
+        val quickLaunchApps = remember(settings.shortcuts, installedApps) {
+            if (settings.shortcuts.isNotEmpty()) {
+                settings.shortcuts
+            } else {
+                installedApps.take(15).map {
+                    ShortcutApp(packageName = it.packageName, label = it.label, activityName = it.activityName)
+                }
+            }
+        }
+
+        if (quickLaunchApps.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.freeform_quick_launch_hint),
                 style = MaterialTheme.typography.labelMedium,
@@ -588,7 +646,7 @@ private fun FreeformHubCard(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                settings.shortcuts.forEach { shortcut ->
+                quickLaunchApps.forEach { shortcut ->
                     val drawable = remember(shortcut.packageName) {
                         resolveAppIcon(shortcut.packageName)
                     }
@@ -632,21 +690,81 @@ private fun FreeformHubCard(
                     }
                 }
             }
-        } else {
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilledTonalButton(
+                onClick = { onOpenMiniApp(MiniAppType.FREEFORM_APPS) },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("open_floating_freeform_drawer")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = stringResource(R.string.action_open_freeform_drawer),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             OutlinedButton(
                 onClick = onOpenShortcuts,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .testTag("home_pick_freeform_apps_button")
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Apps,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.action_pick_freeform_apps))
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = stringResource(R.string.action_pick_freeform_apps),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (needsXiaomiPopupPerm) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+            ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.mini_freeform_xiaomi_perm_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    TextButton(
+                        onClick = {
+                            context.startActivity(PermissionUtils.buildXiaomiPermissionsIntent(context))
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.testTag("open_xiaomi_popup_perm_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.mini_translate_enable_btn),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         }
 
@@ -736,6 +854,303 @@ private fun FocusTimerCard(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.action_start_focus, selectedMinutes),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrayerTimesCard(
+    settings: ClockSettings,
+    onSetEnabled: (Boolean) -> Unit,
+    onSetLeadMinutes: (Int) -> Unit,
+    onSetAlwaysShowNext: (Boolean) -> Unit,
+    onSetMethodIndex: (Int) -> Unit,
+    onRefreshLocation: () -> Boolean
+) {
+    val context = LocalContext.current
+    var liveNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            liveNowMs = System.currentTimeMillis()
+            delay(30_000L)
+        }
+    }
+    val minuteBucket = liveNowMs / 60_000L
+    val nextPrayer = remember(
+        minuteBucket,
+        settings.prayerLatitude,
+        settings.prayerLongitude,
+        settings.prayerMethodIndex,
+        settings.is24Hour
+    ) {
+        val cal = Calendar.getInstance().apply { timeInMillis = liveNowMs }
+        PrayerTimeCalculator.findNextPrayer(
+            now = cal,
+            latitude = settings.prayerLatitude,
+            longitude = settings.prayerLongitude,
+            methodIndex = settings.prayerMethodIndex,
+            is24Hour = settings.is24Hour
+        )
+    }
+    val cityDisplay = remember(settings.prayerCityLabel) {
+        PrayerTimeCalculator.inferCityLabel(settings.prayerCityLabel)
+    }
+    val localClockText = remember(minuteBucket, settings.is24Hour) {
+        val pattern = if (settings.is24Hour) "HH:mm" else "h:mm a"
+        SimpleDateFormat(pattern, Locale.getDefault()).format(Date(liveNowMs))
+    }
+    val fallbackMsg = stringResource(R.string.prayer_location_fallback, cityDisplay)
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            onRefreshLocation()
+        } else {
+            Toast.makeText(context, fallbackMsg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val leadPresets = listOf(5, 10, 15, 20, 30, 45, 60)
+    val methods = listOf(
+        0 to R.string.prayer_method_egypt,
+        1 to R.string.prayer_method_makkah,
+        2 to R.string.prayer_method_mwl,
+        3 to R.string.prayer_method_isna
+    )
+
+    HyperCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(
+                        if (settings.prayerReminderEnabled) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.NightsStay,
+                    contentDescription = null,
+                    tint = if (settings.prayerReminderEnabled) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.section_prayer_times),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.prayer_enable_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Switch(
+                checked = settings.prayerReminderEnabled,
+                onCheckedChange = onSetEnabled,
+                modifier = Modifier.testTag("home_prayer_switch"),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Daily Prayer Times Strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            nextPrayer.allTodayPrayers.forEach { slot ->
+                val isNext = slot.type == nextPrayer.type
+                val nameRes = when (slot.type) {
+                    PrayerType.FAJR -> R.string.prayer_fajr
+                    PrayerType.DHUHR -> R.string.prayer_dhuhr
+                    PrayerType.ASR -> R.string.prayer_asr
+                    PrayerType.MAGHRIB -> R.string.prayer_maghrib
+                    PrayerType.ISHA -> R.string.prayer_isha
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isNext) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    },
+                    border = BorderStroke(
+                        width = if (isNext) 1.5.dp else 1.dp,
+                        color = if (isNext) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(nameRes),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (isNext) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = slot.formattedTime,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (isNext) {
+                            Text(
+                                text = stringResource(R.string.prayer_in_minutes, nextPrayer.remainingMinutes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = StatusEmerald
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Customizable Lead Time Presets + Exact Slider
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            ) {
+                Text(
+                    text = "$cityDisplay • $localClockText",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            leadPresets.forEach { mins ->
+                FilterChip(
+                    selected = settings.prayerLeadMinutes == mins,
+                    onClick = { onSetLeadMinutes(mins) },
+                    label = { Text(stringResource(R.string.prayer_lead_value, mins), maxLines = 1) },
+                    modifier = Modifier.testTag("prayer_lead_${mins}m")
+                )
+            }
+        }
+
+        HyperSliderRow(
+            label = stringResource(R.string.prayer_lead_label),
+            valueText = stringResource(R.string.prayer_lead_value, settings.prayerLeadMinutes),
+            value = settings.prayerLeadMinutes.toFloat(),
+            valueRange = 1f..90f,
+            onValueChange = { onSetLeadMinutes(it.roundToInt()) },
+            testTag = "prayer_lead_slider"
+        )
+
+        HyperToggleRow(
+            title = stringResource(R.string.prayer_always_next_title),
+            subtitle = stringResource(R.string.prayer_always_next_desc),
+            checked = settings.prayerAlwaysShowNext,
+            onCheckedChange = onSetAlwaysShowNext,
+            testTag = "prayer_always_next_switch"
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = stringResource(R.string.prayer_method_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            methods.forEach { (idx, labelRes) ->
+                FilterChip(
+                    selected = settings.prayerMethodIndex == idx,
+                    onClick = { onSetMethodIndex(idx) },
+                    label = { Text(stringResource(labelRes), maxLines = 1) },
+                    modifier = Modifier.testTag("prayer_method_$idx")
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.prayer_location_label, cityDisplay),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            FilledTonalButton(
+                onClick = {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        val updated = onRefreshLocation()
+                        if (!updated) {
+                            Toast.makeText(context, fallbackMsg, Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.testTag("prayer_detect_location_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MyLocation,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = stringResource(R.string.prayer_detect_location),
                     maxLines = 1
                 )
             }
