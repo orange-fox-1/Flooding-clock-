@@ -3,21 +3,24 @@
 
     <!-- Navigation -->
     <string name="nav_control">التحكم</string>
-    <string name="nav_appearance">المظهر</string>
+    <string name="nav_appearance">الثيمات</string>
     <string name="nav_shortcuts">الاختصارات</string>
     <string name="nav_settings">الإعدادات</string>
 
     <!-- Header & Preview -->
     <string name="header_subtitle">ساعة عائمة مرنة مستوحاة من HyperOS</string>
     <string name="preview_badge">معاينة مباشرة</string>
-    <string name="preview_hint">اضغط لإظهار الاختصارات • اضغط مطولاً على الساعة العائمة للتعديل السريع</string>
+    <string name="preview_hint">اضغط للاختصارات • اضغط مطولاً على الساعة للتعديل، القفل، أو ساعة الإيقاف</string>
 
     <!-- Master Control -->
     <string name="control_floating_clock">الساعة العائمة</string>
     <string name="control_status_running">تعمل بحرية فوق جميع التطبيقات</string>
+    <string name="control_status_locked">تعمل (الموضع مقفول)</string>
     <string name="control_status_stopped">متوقفة</string>
     <string name="control_status_permission_needed">مطلوب إذن الظهور فوق التطبيقات</string>
-    <string name="action_reset_position">إعادة تعيين الموضع</string>
+    <string name="action_reset_position">توسيط الساعة</string>
+    <string name="action_lock_position">قفل الموضع</string>
+    <string name="action_unlock_position">فك القفل</string>
     <string name="action_toggle_shortcuts">تجربة الاختصارات</string>
 
     <!-- Permissions -->
@@ -25,13 +28,42 @@
     <string name="perm_overlay_title">الظهور فوق التطبيقات الأخرى</string>
     <string name="perm_overlay_desc">مطلوب لعرض الساعة العائمة والاختصارات فوق كافة الشاشات والتطبيقات.</string>
     <string name="perm_notifications_title">إشعار الخدمة المستمر</string>
-    <string name="perm_notifications_desc">يحافظ على استقرار الساعة في الخلفية ويتيح إيقافها بضغطة واحدة.</string>
+    <string name="perm_notifications_desc">يحافظ على استقرار الساعة ويتيح قفلها أو إيقافها بضغطة واحدة.</string>
     <string name="perm_granted">ممنوح</string>
     <string name="perm_required">مطلوب</string>
     <string name="perm_recommended">موصى به</string>
     <string name="action_grant">منح الإذن</string>
 
-    <!-- Shape & Layout -->
+    <!-- Style Sub-Tabs & Themes -->
+    <string name="style_tab_themes">الثيمات</string>
+    <string name="style_tab_font_shape">الخط والشكل</string>
+    <string name="style_tab_size_colors">الحجم والألوان</string>
+    <string name="style_tab_elements">العناصر</string>
+
+    <string name="section_themes">ثيمات وتصاميم مميزة</string>
+    <string name="section_quick_themes">الثيمات السريعة</string>
+    <string name="action_all_themes_fonts">الخطوط والتخصيص</string>
+    <string name="theme_hyper_os">شاومي HyperOS</string>
+    <string name="theme_hyper_os_desc">زجاجي عصري بأناقة شاومي</string>
+    <string name="theme_dynamic_island">الجزيرة التفاعلية</string>
+    <string name="theme_dynamic_island_desc">كبسولة سوداء موفرة للمساحة</string>
+    <string name="theme_nothing_dot">Nothing ماتريكس</string>
+    <string name="theme_nothing_dot_desc">تصميم أحادي بسيط وحاد</string>
+    <string name="theme_one_ui">One UI زجاجي</string>
+    <string name="theme_one_ui_desc">فاتح ومكدس بحواف ناعمة</string>
+    <string name="theme_retro_casio">ساعة رقمية كلاسيك</string>
+    <string name="theme_retro_casio_desc">شاشة خضراء بأسلوب كاسيو</string>
+    <string name="theme_pixel_pastel">بيكسل دائري</string>
+    <string name="theme_pixel_pastel_desc">شارة دائرية مدمجة</string>
+    <string name="theme_cyber_neon">سايبر نيون</string>
+    <string name="theme_cyber_neon_desc">زوايا مشطوفة وإطار سماوي</string>
+    <string name="theme_black_glass">أسود شفاف بسيط</string>
+    <string name="theme_black_glass_desc">خلفية سوداء شفافة • الساعة بالثواني فقط</string>
+
+    <string name="label_compact_mode">وضع التوفير المدمج</string>
+    <string name="label_compact_mode_desc">يقلص الحواف والمسافات لتوفير مساحة الشاشة</string>
+
+    <!-- Shape, Font & Layout -->
     <string name="section_shape_layout">الشكل والتخطيط</string>
     <string name="label_clock_shape">شكل الساعة</string>
     <string name="clock_shape_pill">كبسولة</string>
@@ -45,6 +77,18 @@
     <string name="layout_horizontal">أفقي</string>
     <string name="layout_stacked">عمودي مكدس</string>
 
+    <string name="label_clock_font">خط الساعة</string>
+    <string name="font_outfit">شاومي هندسي</string>
+    <string name="font_mono">رقمي تقني</string>
+    <string name="font_condensed">نحيف موفر للمساحة</string>
+    <string name="font_cyber">مستقبلي</string>
+    <string name="font_display">عصري عريض</string>
+    <string name="font_clean">ناعم بسيط</string>
+    <string name="label_font_weight">سُمك الخط</string>
+    <string name="weight_bold">عريض</string>
+    <string name="weight_medium">متوسط</string>
+    <string name="weight_light">خفيف</string>
+
     <!-- Appearance Screen -->
     <string name="section_visible_elements">إظهار وإزالة العناصر</string>
     <string name="label_24h_format">نظام 24 ساعة</string>
@@ -52,10 +96,15 @@
     <string name="label_date_mode">عرض التاريخ واليوم</string>
     <string name="date_mode_full">اليوم والتاريخ</string>
     <string name="date_mode_date_only">التاريخ فقط</string>
+    <string name="date_mode_short_numeric">مختصر 14/12</string>
     <string name="date_mode_day_only">اليوم فقط</string>
     <string name="date_mode_hidden">إخفاء</string>
     <string name="label_show_seconds">عرض الثواني</string>
     <string name="label_show_seconds_desc">تحديث كل ثانية بدلاً من كل دقيقة</string>
+    <string name="label_show_battery">إظهار نسبة البطارية (%)</string>
+    <string name="label_show_battery_desc">يعرض نسبة البطارية وأيقونة الشحن بجانب الساعة</string>
+    <string name="label_show_date_toggle">إظهار التاريخ واليوم</string>
+    <string name="label_show_date_toggle_desc">تفعيل أو حذف التاريخ من الساعة العائمة مباشرة</string>
     <string name="label_show_ampm">إظهار ص / م</string>
     <string name="label_show_ampm_desc">إظهار أو إزالة رمز الفترة في نظام 12 ساعة</string>
     <string name="label_show_divider">إظهار الخط الفاصل</string>
@@ -84,6 +133,8 @@
     <string name="section_shortcut_style">تخصيص شريط الاختصارات</string>
     <string name="label_shortcuts_enabled">تفعيل الاختصارات العائمة</string>
     <string name="label_shortcuts_enabled_desc">أوقفه لإزالة شريط الاختصارات والاكتفاء بالساعة فقط</string>
+    <string name="label_launch_freeform">فتح التطبيقات في نافذة حرة (Freeform)</string>
+    <string name="label_launch_freeform_desc">يفتح اختصارات التطبيقات كنافذة عائمة على الأجهزة الداعمة</string>
     <string name="label_icon_shape">شكل الأيقونات</string>
     <string name="shape_squircle">مربع دائري</string>
     <string name="shape_circle">دائري</string>
@@ -109,6 +160,11 @@
     <string name="picker_done">تم</string>
 
     <!-- Settings Screen -->
+    <string name="section_quick_clock_settings">إعدادات الساعة السريعة</string>
+    <string name="label_lock_position">قفل موضع الساعة</string>
+    <string name="label_lock_position_desc">يمنع تحريك الساعة بالخطأ حتى يتم فك القفل</string>
+    <string name="action_customize_shape_colors">تغيير الثيمات والخطوط والألوان</string>
+
     <string name="section_appearance_app">مظهر التطبيق</string>
     <string name="theme_system">النظام</string>
     <string name="theme_light">نهاري</string>
@@ -130,19 +186,122 @@
     <string name="action_cancel">إلغاء</string>
     <string name="action_confirm_reset">استعادة</string>
 
-    <!-- Notification & Service -->
+    <!-- Quick Settings Tiles & Notification -->
+    <string name="qs_tile_active">مفعّلة</string>
+    <string name="qs_tile_inactive">متوقفة</string>
+    <string name="qs_tile_lock_label">قفل الساعة</string>
+    <string name="qs_tile_locked">مقفول</string>
+    <string name="qs_tile_unlocked">حر</string>
     <string name="notif_channel_name">الساعة العائمة</string>
     <string name="notif_channel_desc">يحافظ على عرض الساعة العائمة والاختصارات فوق التطبيقات.</string>
     <string name="notif_title">الساعة العائمة قيد التشغيل</string>
-    <string name="notif_text">اسحب بحرية، اضغط للاختصارات، واضغط مطولاً للتعديل السريع.</string>
+    <string name="notif_text">اسحب بحرية، اضغط للاختصارات، واضغط مطولاً للتعديل أو القفل أو ساعة الإيقاف.</string>
+    <string name="notif_action_lock">قفل</string>
+    <string name="notif_action_unlock">فك القفل</string>
     <string name="notif_action_settings">تخصيص</string>
     <string name="notif_action_stop">إيقاف</string>
     <string name="notif_boot_resume_title">اضغط لتشغيل الساعة العائمة</string>
     <string name="notif_boot_resume_text">قيّد النظام التشغيل التلقائي بالخلفية بعد الإقلاع. اضغط للاستئناف.</string>
 
+    <!-- Theme Editor & My Themes -->
+    <string name="editor_title">صانع ومحرر الثيمات</string>
+    <string name="editor_save_apply">حفظ وتطبيق</string>
+    <string name="editor_name_section">اسم الثيم</string>
+    <string name="editor_name_hint">مثلاً: ثيمي الليلي</string>
+    <string name="editor_default_theme_name">ثيمي المخصص</string>
+    <string name="editor_color_studio">مزج الألوان الحر</string>
+    <string name="editor_color_bg">الخلفية</string>
+    <string name="editor_color_text">النص</string>
+    <string name="editor_color_border">الإطار</string>
+    <string name="editor_color_dot">نقطة الزينة</string>
+    <string name="editor_saturation">تشبع اللون</string>
+    <string name="editor_brightness">إضاءة اللون</string>
+    <string name="editor_effects_elements">الحجم والتأثيرات والعناصر</string>
+    <string name="label_show_accent_dot">إظهار نقطة الزينة الملونة</string>
+    <string name="action_create_custom_theme">اصنع ثيمك الخاص (المحرر)</string>
+    <string name="action_create_custom_theme_desc">صمم ألوانك وخطك وشكل الساعة كما تحب</string>
+    <string name="section_my_custom_themes">ثيماتي المصنوعة</string>
+    <string name="cd_edit_theme">تعديل الثيم</string>
+    <string name="cd_delete_theme">حذف الثيم</string>
+    <string name="msg_theme_saved">تم حفظ وتطبيق ثيمك المخصص</string>
+
+    <!-- Prominent Freeform Hub -->
+    <string name="section_freeform_hub">النوافذ الحرة (Freeform)</string>
+    <string name="freeform_status_on">مفعّل</string>
+    <string name="freeform_status_off">معطّل</string>
+    <string name="label_freeform_size">حجم النافذة الحرة</string>
+    <string name="freeform_size_small">صغيرة</string>
+    <string name="freeform_size_medium">متوسطة</string>
+    <string name="freeform_size_large">كبيرة</string>
+    <string name="freeform_quick_launch_hint">اضغط على أي تطبيق لفتحه فوراً في نافذة عائمة مصغرة:</string>
+    <string name="action_pick_freeform_apps">اختر تطبيقات للنافذة الحرة</string>
+    <string name="freeform_os_hint">لكي تفتح التطبيقات كنافذة مصغرة على هذا الجهاز، فعّل خيار «تفعيل النوافذ الحرة» (Enable freeform windows) من خيارات المطور.</string>
+    <string name="action_enable_freeform_os">فتح خيارات المطور</string>
+
+    <!-- Focus Timer -->
+    <string name="section_focus_timer">مؤقت التركيز العائم (ميزة ذكية)</string>
+    <string name="focus_timer_desc">يحوّل الساعة العائمة لعدّاد تركيز فوق التطبيقات مع تنبيه بالاهتزاز عند الانتهاء.</string>
+    <string name="action_start_focus">بدء %1$d د</string>
+    <string name="msg_focus_finished">انتهت جلسة التركيز!</string>
+
+    <!-- Settings Clock Theme Picker -->
+    <string name="section_clock_theme_settings">اختيار ثيم الساعة العائمة</string>
+
+    <!-- New Editor Tools, FX & Mini-Windows -->
+    <string name="editor_tab_colors_fx">الألوان والتأثيرات</string>
+    <string name="editor_tab_shape_font">الشكل والخط</string>
+    <string name="editor_tab_elements">العناصر</string>
+    <string name="editor_color_gradient">تدرج 2</string>
+    <string name="editor_randomize">ستايل عشوائي ذكي</string>
+    <string name="label_gradient_bg">خلفية متدرجة بلونين</string>
+    <string name="label_gradient_bg_desc">يمزج لون الخلفية الأساسي مع لون تدرج ثانوي</string>
+    <string name="label_neon_glow">توهج نيون مضيء</string>
+    <string name="label_neon_glow_desc">يضيف هالة إضاءة ملونة ناعمة حول الساعة</string>
+    <string name="label_badge_emoji">أيقونة أو شارة للساعة</string>
+    <string name="badge_none">بدون</string>
+
+    <string name="label_ghost_mode">الوضع الشبحي الخافت</string>
+    <string name="label_ghost_mode_desc">يخفض وضوح الساعة إلى 32% أثناء الألعاب والفيديو</string>
+    <string name="label_hourly_chime">تنبيه رأس الساعة</string>
+    <string name="label_hourly_chime_desc">نبضة اهتزاز لطيفة تلقائياً عند بداية كل ساعة</string>
+
+    <!-- Simultaneous Floating Mini-Windows -->
+    <string name="section_mini_apps">نوافذ عائمة مصغرة فورية</string>
+    <string name="mini_apps_desc">يفتح نوافذ مصغرة حقيقية فوق أي تطبيق في نفس الوقت مع السحب وتغيير الحجم.</string>
+    <string name="mini_app_calc">الآلة الحاسبة</string>
+    <string name="mini_app_notes">ملاحظة عائمة</string>
+    <string name="mini_app_browser">متصفح مصغر</string>
+    <string name="mini_browser_url_hint">اكتب رابطاً أو ابحث…</string>
+    <string name="mini_note_hint">اكتب ملاحظة سريعة تطفو معك…</string>
+    <string name="mini_note_copied">تم نسخ الملاحظة</string>
+    <string name="mini_focus_on">الكتابة مفعّلة (اضغط للفصل)</string>
+    <string name="mini_focus_off">اضغط أيقونة الكيبورد للكتابة</string>
+    <string name="system_freeform_subtitle">التطبيقات الخارجية (وضع النظام Freeform)</string>
+
+    <!-- Overlay Fast Settings Grid -->
+    <string name="qs_panel_title">أدوات التعديل السريع</string>
+    <string name="qs_size_down">تصغير</string>
+    <string name="qs_size_up">تكبير</string>
+    <string name="qs_shape">الشكل</string>
+    <string name="qs_font">الخط</string>
+    <string name="qs_glass">شفاف</string>
+    <string name="qs_glow">توهج</string>
+    <string name="qs_opacity">وضوح</string>
+    <string name="qs_ghost">شبحي</string>
+    <string name="qs_seconds">ثواني</string>
+    <string name="qs_mini">مصغر</string>
+    <string name="qs_stopwatch">إيقاف</string>
+    <string name="qs_focus">تركيز</string>
+    <string name="qs_lock">قفل</string>
+    <string name="qs_studio">المحرر</string>
+    <string name="qs_hide">إخفاء</string>
+    <string name="qs_done">تم</string>
+
     <!-- Feedback -->
     <string name="msg_position_reset">تم توسيط موضع الساعة</string>
     <string name="msg_settings_reset">تمت استعادة الإعدادات الافتراضية</string>
+    <string name="msg_clock_locked">تم قفل موضع الساعة</string>
+    <string name="msg_clock_unlocked">تم فك قفل موضع الساعة</string>
     <string name="msg_launch_failed">تعذر فتح %1$s</string>
     <string name="cd_floating_clock">الساعة العائمة</string>
 </resources>

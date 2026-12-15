@@ -67,6 +67,7 @@ fun LivePreviewStage(
     compact: Boolean = false
 ) {
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val batteryStatus = com.example.util.rememberLiveBatteryStatus()
 
     LaunchedEffect(settings.showSeconds) {
         while (true) {
@@ -78,11 +79,18 @@ fun LivePreviewStage(
         }
     }
 
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = if (compact) 156.dp else 196.dp)
+            .heightIn(
+                min = if (compact) 116.dp else 172.dp,
+                max = if (compact) {
+                    if (shortcutsExpanded) 186.dp else 138.dp
+                } else {
+                    if (shortcutsExpanded) 244.dp else 196.dp
+                }
+            )
             .clip(shape)
             .border(
                 width = 1.dp,
@@ -116,19 +124,19 @@ fun LivePreviewStage(
             shape = CircleShape,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(14.dp)
+                .padding(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(6.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF38BDF8))
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = stringResource(R.string.preview_badge),
                     style = MaterialTheme.typography.labelSmall,
@@ -140,13 +148,20 @@ fun LivePreviewStage(
         // Centered Live Floating Clock Pill
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 42.dp, bottom = 30.dp, start = 16.dp, end = 16.dp),
+                .fillMaxWidth()
+                .align(Alignment.Center)
+                .padding(
+                    top = if (compact) 28.dp else 36.dp,
+                    bottom = if (compact) 14.dp else 26.dp,
+                    start = 12.dp,
+                    end = 12.dp
+                ),
             contentAlignment = Alignment.Center
         ) {
             FloatingClockPill(
                 settings = settings,
                 currentTimeMillis = currentTimeMillis,
+                batteryStatus = batteryStatus,
                 shortcutsExpanded = shortcutsExpanded,
                 onClockClick = onToggleShortcuts,
                 onShortcutClick = onShortcutClick,
@@ -163,7 +178,7 @@ fun LivePreviewStage(
                 color = Color.White.copy(alpha = 0.78f),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 10.dp)
+                    .padding(bottom = 8.dp)
             )
         }
     }

@@ -16,13 +16,33 @@ val PlusJakartaSansFamily = FontFamily(
 )
 
 val SpaceGroteskFamily = FontFamily(
+    Font(R.font.space_grotesk, FontWeight.Normal),
     Font(R.font.space_grotesk, FontWeight.Medium),
     Font(R.font.space_grotesk, FontWeight.Bold)
 )
 
 val JetBrainsMonoFamily = FontFamily(
+    Font(R.font.jetbrains_mono, FontWeight.Normal),
     Font(R.font.jetbrains_mono, FontWeight.Medium),
     Font(R.font.jetbrains_mono, FontWeight.Bold)
+)
+
+val OrbitronFamily = FontFamily(
+    Font(R.font.orbitron, FontWeight.Normal),
+    Font(R.font.orbitron, FontWeight.Medium),
+    Font(R.font.orbitron, FontWeight.Bold)
+)
+
+val OswaldFamily = FontFamily(
+    Font(R.font.oswald, FontWeight.Normal),
+    Font(R.font.oswald, FontWeight.Medium),
+    Font(R.font.oswald, FontWeight.Bold)
+)
+
+val OutfitFamily = FontFamily(
+    Font(R.font.outfit, FontWeight.Normal),
+    Font(R.font.outfit, FontWeight.Medium),
+    Font(R.font.outfit, FontWeight.Bold)
 )
 
 val Typography = Typography(

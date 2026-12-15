@@ -7,13 +7,19 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.InstalledAppsRepository
 import com.example.data.SettingsRepository
 import com.example.model.AppThemeMode
+import com.example.model.ClockFontStyle
+import com.example.model.ClockFontWeight
 import com.example.model.ClockLayoutMode
 import com.example.model.ClockSettings
 import com.example.model.ClockShape
+import com.example.model.ClockVisualTheme
 import com.example.model.DateDisplayMode
+import com.example.model.FreeformWindowSize
 import com.example.model.InstalledAppInfo
+import com.example.model.MiniAppType
 import com.example.model.ShortcutApp
 import com.example.model.ShortcutIconShape
+import com.example.model.UserCustomTheme
 import com.example.service.FloatingClockService
 import com.example.service.OverlayStateHolder
 import com.example.util.PermissionUtils
@@ -103,11 +109,31 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
         _previewShortcutsExpanded.value = !_previewShortcutsExpanded.value
     }
 
+    fun setPositionLocked(locked: Boolean) {
+        viewModelScope.launch { settingsRepository.setPositionLocked(locked) }
+    }
+
     fun resetPosition() {
         viewModelScope.launch {
             settingsRepository.resetPosition()
             FloatingClockService.resetPosition(appContext)
         }
+    }
+
+    fun applyVisualTheme(theme: ClockVisualTheme) {
+        viewModelScope.launch { settingsRepository.applyVisualTheme(theme) }
+    }
+
+    fun saveAndApplyCustomTheme(theme: UserCustomTheme) {
+        viewModelScope.launch { settingsRepository.saveAndApplyCustomTheme(theme) }
+    }
+
+    fun applyCustomTheme(theme: UserCustomTheme) {
+        viewModelScope.launch { settingsRepository.applyCustomTheme(theme) }
+    }
+
+    fun deleteCustomTheme(themeId: String) {
+        viewModelScope.launch { settingsRepository.deleteCustomTheme(themeId) }
     }
 
     fun setClockScale(scale: Float) {
@@ -116,6 +142,10 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
 
     fun setClockPaddingScale(paddingScale: Float) {
         viewModelScope.launch { settingsRepository.setClockPaddingScale(paddingScale) }
+    }
+
+    fun setCompactMode(compact: Boolean) {
+        viewModelScope.launch { settingsRepository.setCompactMode(compact) }
     }
 
     fun setClockShape(shape: ClockShape) {
@@ -128,6 +158,14 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
 
     fun setClockLayoutMode(mode: ClockLayoutMode) {
         viewModelScope.launch { settingsRepository.setClockLayoutMode(mode) }
+    }
+
+    fun setClockFontStyle(fontStyle: ClockFontStyle) {
+        viewModelScope.launch { settingsRepository.setClockFontStyle(fontStyle) }
+    }
+
+    fun setClockFontWeight(weight: ClockFontWeight) {
+        viewModelScope.launch { settingsRepository.setClockFontWeight(weight) }
     }
 
     fun setIs24Hour(is24Hour: Boolean) {
@@ -144,6 +182,10 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
 
     fun setDateDisplayMode(mode: DateDisplayMode) {
         viewModelScope.launch { settingsRepository.setDateDisplayMode(mode) }
+    }
+
+    fun setShowBattery(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowBattery(show) }
     }
 
     fun setShowDivider(show: Boolean) {
@@ -174,6 +216,18 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsRepository.setBackgroundColor(colorArgb) }
     }
 
+    fun setGradient(enabled: Boolean, colorArgb: Long? = null) {
+        viewModelScope.launch { settingsRepository.setGradient(enabled, colorArgb) }
+    }
+
+    fun setGlowEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setGlowEnabled(enabled) }
+    }
+
+    fun setBadgeEmoji(emoji: String) {
+        viewModelScope.launch { settingsRepository.setBadgeEmoji(emoji) }
+    }
+
     fun setBackgroundAlpha(alpha: Float) {
         viewModelScope.launch { settingsRepository.setBackgroundAlpha(alpha) }
     }
@@ -186,8 +240,50 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsRepository.setOverallAlpha(alpha) }
     }
 
+    fun setGhostModeEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setGhostModeEnabled(enabled) }
+    }
+
+    fun setHourlyChimeEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHourlyChimeEnabled(enabled) }
+    }
+
+    fun openMiniApp(appType: MiniAppType): Boolean {
+        if (!PermissionUtils.canDrawOverlays(appContext)) {
+            _hasOverlayPermission.value = false
+            return false
+        }
+        FloatingClockService.openMiniApp(appContext, appType)
+        return true
+    }
+
     fun setShortcutsEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setShortcutsEnabled(enabled) }
+    }
+
+    fun setLaunchInFreeformMode(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setLaunchInFreeformMode(enabled) }
+    }
+
+    fun setFreeformWindowSize(size: FreeformWindowSize) {
+        viewModelScope.launch { settingsRepository.setFreeformWindowSize(size) }
+    }
+
+    fun setFocusTimerMinutes(minutes: Int) {
+        viewModelScope.launch { settingsRepository.setFocusTimerMinutes(minutes) }
+    }
+
+    fun startFocusTimerOverlay(minutes: Int): Boolean {
+        if (!PermissionUtils.canDrawOverlays(appContext)) {
+            _hasOverlayPermission.value = false
+            return false
+        }
+        viewModelScope.launch {
+            settingsRepository.setFocusTimerMinutes(minutes)
+            settingsRepository.setClockEnabled(true)
+            FloatingClockService.startFocusTimer(appContext, minutes)
+        }
+        return true
     }
 
     fun setShortcutIconShape(shape: ShortcutIconShape) {
@@ -266,7 +362,12 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
         return appsRepository.loadAppIcon(packageName)
     }
 
-    fun launchShortcut(shortcut: ShortcutApp): Boolean {
-        return appsRepository.launchShortcut(shortcut)
+    fun launchShortcut(shortcut: ShortcutApp, forceFreeform: Boolean = false): Boolean {
+        val current = settings.value
+        return appsRepository.launchShortcut(
+            shortcut = shortcut,
+            freeformMode = forceFreeform || current.launchInFreeformMode,
+            windowSize = current.freeformWindowSize
+        )
     }
 }

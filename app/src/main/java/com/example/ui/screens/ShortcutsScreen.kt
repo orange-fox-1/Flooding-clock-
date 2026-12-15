@@ -90,6 +90,7 @@ fun ShortcutsScreen(
     onSetIconShape: (ShortcutIconShape) -> Unit,
     onSetIconSizeDp: (Int) -> Unit,
     onSetShortcutsEnabled: (Boolean) -> Unit,
+    onSetLaunchInFreeformMode: (Boolean) -> Unit,
     onSetTapClockTogglesShortcuts: (Boolean) -> Unit,
     onSetAutoCollapseShortcuts: (Boolean) -> Unit,
     onToggleAppShortcut: (InstalledAppInfo) -> Unit,
@@ -120,6 +121,14 @@ fun ShortcutsScreen(
                     onCheckedChange = onSetShortcutsEnabled,
                     icon = Icons.Rounded.Apps,
                     testTag = "shortcuts_enabled_switch"
+                )
+
+                HyperToggleRow(
+                    title = stringResource(R.string.label_launch_freeform),
+                    subtitle = stringResource(R.string.label_launch_freeform_desc),
+                    checked = settings.launchInFreeformMode,
+                    onCheckedChange = onSetLaunchInFreeformMode,
+                    testTag = "launch_freeform_switch"
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))

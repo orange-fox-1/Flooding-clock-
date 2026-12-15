@@ -12,12 +12,17 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppThemeMode
+import com.example.model.ClockFontStyle
+import com.example.model.ClockFontWeight
 import com.example.model.ClockLayoutMode
 import com.example.model.ClockSettings
 import com.example.model.ClockShape
+import com.example.model.ClockVisualTheme
 import com.example.model.DateDisplayMode
+import com.example.model.FreeformWindowSize
 import com.example.model.ShortcutApp
 import com.example.model.ShortcutIconShape
+import com.example.model.UserCustomTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -33,18 +38,26 @@ class SettingsRepository private constructor(private val context: Context) {
 
     private object Keys {
         val IS_CLOCK_ENABLED = booleanPreferencesKey("is_clock_enabled")
+        val IS_POSITION_LOCKED = booleanPreferencesKey("is_position_locked")
         val POSITION_X = intPreferencesKey("position_x")
         val POSITION_Y = intPreferencesKey("position_y")
         val CLOCK_SCALE = floatPreferencesKey("clock_scale")
         val CLOCK_PADDING_SCALE = floatPreferencesKey("clock_padding_scale")
+        val COMPACT_MODE = booleanPreferencesKey("compact_mode")
+        val CLOCK_VISUAL_THEME = stringPreferencesKey("clock_visual_theme")
+        val ACTIVE_CUSTOM_THEME_ID = stringPreferencesKey("active_custom_theme_id")
+        val CUSTOM_THEMES_JSON = stringPreferencesKey("custom_themes_json")
         val CLOCK_SHAPE = stringPreferencesKey("clock_shape")
         val CUSTOM_CORNER_RADIUS_DP = intPreferencesKey("custom_corner_radius_dp")
         val CLOCK_LAYOUT_MODE = stringPreferencesKey("clock_layout_mode")
+        val CLOCK_FONT_STYLE = stringPreferencesKey("clock_font_style")
+        val CLOCK_FONT_WEIGHT = stringPreferencesKey("clock_font_weight")
         val IS_24_HOUR = booleanPreferencesKey("is_24_hour")
         val SHOW_SECONDS = booleanPreferencesKey("show_seconds")
         val SHOW_AM_PM = booleanPreferencesKey("show_am_pm")
         val DATE_DISPLAY_MODE = stringPreferencesKey("date_display_mode")
         val SHOW_DATE_LEGACY = booleanPreferencesKey("show_date")
+        val SHOW_BATTERY = booleanPreferencesKey("show_battery")
         val SHOW_DIVIDER = booleanPreferencesKey("show_divider")
         val SHOW_EXPAND_ARROW = booleanPreferencesKey("show_expand_arrow")
         val SHOW_BORDER = booleanPreferencesKey("show_border")
@@ -52,10 +65,24 @@ class SettingsRepository private constructor(private val context: Context) {
         val SHOW_SHADOW = booleanPreferencesKey("show_shadow")
         val CLOCK_TEXT_COLOR = longPreferencesKey("clock_text_color")
         val CLOCK_BG_COLOR = longPreferencesKey("clock_bg_color")
+        val GRADIENT_ENABLED = booleanPreferencesKey("gradient_enabled")
+        val CLOCK_GRADIENT_COLOR = longPreferencesKey("clock_gradient_color")
+        val GLOW_ENABLED = booleanPreferencesKey("glow_enabled")
+        val BADGE_EMOJI = stringPreferencesKey("badge_emoji")
+        val CUSTOM_BORDER_COLOR = longPreferencesKey("custom_border_color")
+        val USE_CUSTOM_BORDER_COLOR = booleanPreferencesKey("use_custom_border_color")
+        val ACCENT_DOT_COLOR = longPreferencesKey("accent_dot_color")
+        val SHOW_ACCENT_DOT = booleanPreferencesKey("show_accent_dot")
         val BACKGROUND_ALPHA = floatPreferencesKey("background_alpha")
         val TRANSPARENT_BG = booleanPreferencesKey("transparent_bg")
         val OVERALL_ALPHA = floatPreferencesKey("overall_alpha")
+        val GHOST_MODE_ENABLED = booleanPreferencesKey("ghost_mode_enabled")
+        val HOURLY_CHIME_ENABLED = booleanPreferencesKey("hourly_chime_enabled")
+        val QUICK_NOTE_TEXT = stringPreferencesKey("quick_note_text")
         val SHORTCUTS_ENABLED = booleanPreferencesKey("shortcuts_enabled")
+        val LAUNCH_FREEFORM = booleanPreferencesKey("launch_freeform")
+        val FREEFORM_WINDOW_SIZE = stringPreferencesKey("freeform_window_size")
+        val FOCUS_TIMER_MINUTES = intPreferencesKey("focus_timer_minutes")
         val SHORTCUT_ICON_SHAPE = stringPreferencesKey("shortcut_icon_shape")
         val SHORTCUT_ICON_SIZE_DP = intPreferencesKey("shortcut_icon_size_dp")
         val TAP_CLOCK_TOGGLES_SHORTCUTS = booleanPreferencesKey("tap_clock_toggles_shortcuts")
@@ -85,30 +112,52 @@ class SettingsRepository private constructor(private val context: Context) {
 
             ClockSettings(
                 isClockEnabled = prefs[Keys.IS_CLOCK_ENABLED] ?: false,
+                isPositionLocked = prefs[Keys.IS_POSITION_LOCKED] ?: false,
                 positionX = prefs[Keys.POSITION_X] ?: -1,
                 positionY = prefs[Keys.POSITION_Y] ?: 180,
-                clockScale = (prefs[Keys.CLOCK_SCALE] ?: 1.0f).coerceIn(0.50f, 2.40f),
-                clockPaddingScale = (prefs[Keys.CLOCK_PADDING_SCALE] ?: 1.0f).coerceIn(0.45f, 1.80f),
-                clockShape = parseEnum(prefs[Keys.CLOCK_SHAPE], ClockShape.ROUNDED),
+                clockScale = (prefs[Keys.CLOCK_SCALE] ?: 1.0f).coerceIn(0.45f, 2.40f),
+                clockPaddingScale = (prefs[Keys.CLOCK_PADDING_SCALE] ?: 0.85f).coerceIn(0.30f, 1.80f),
+                compactMode = prefs[Keys.COMPACT_MODE] ?: false,
+                clockVisualTheme = parseEnum(prefs[Keys.CLOCK_VISUAL_THEME], ClockVisualTheme.HYPER_OS),
+                activeCustomThemeId = prefs[Keys.ACTIVE_CUSTOM_THEME_ID]?.takeIf { it.isNotBlank() },
+                customThemes = decodeCustomThemes(prefs[Keys.CUSTOM_THEMES_JSON]),
+                clockShape = parseEnum(prefs[Keys.CLOCK_SHAPE], ClockShape.SQUIRCLE),
                 customCornerRadiusDp = (prefs[Keys.CUSTOM_CORNER_RADIUS_DP] ?: 18).coerceIn(0, 36),
                 clockLayoutMode = parseEnum(prefs[Keys.CLOCK_LAYOUT_MODE], ClockLayoutMode.HORIZONTAL),
+                clockFontStyle = parseEnum(prefs[Keys.CLOCK_FONT_STYLE], ClockFontStyle.OUTFIT),
+                clockFontWeight = parseEnum(prefs[Keys.CLOCK_FONT_WEIGHT], ClockFontWeight.BOLD),
                 is24Hour = prefs[Keys.IS_24_HOUR] ?: true,
                 showSeconds = prefs[Keys.SHOW_SECONDS] ?: false,
                 showAmPm = prefs[Keys.SHOW_AM_PM] ?: true,
                 dateDisplayMode = dateMode,
+                showBattery = prefs[Keys.SHOW_BATTERY] ?: true,
                 showDivider = prefs[Keys.SHOW_DIVIDER] ?: true,
                 showExpandArrow = prefs[Keys.SHOW_EXPAND_ARROW] ?: true,
                 showBorder = prefs[Keys.SHOW_BORDER] ?: true,
                 borderWidthDp = (prefs[Keys.BORDER_WIDTH_DP] ?: 1.0f).coerceIn(0.5f, 3.5f),
                 showShadow = prefs[Keys.SHOW_SHADOW] ?: true,
                 clockTextColorArgb = prefs[Keys.CLOCK_TEXT_COLOR] ?: 0xFFFFFFFFL,
-                clockBackgroundColorArgb = prefs[Keys.CLOCK_BG_COLOR] ?: 0xFF0F172A,
+                clockBackgroundColorArgb = prefs[Keys.CLOCK_BG_COLOR] ?: 0xFF0F172AL,
+                gradientEnabled = prefs[Keys.GRADIENT_ENABLED] ?: false,
+                clockGradientColorArgb = prefs[Keys.CLOCK_GRADIENT_COLOR] ?: 0xFF1E3A8AL,
+                glowEnabled = prefs[Keys.GLOW_ENABLED] ?: false,
+                badgeEmoji = prefs[Keys.BADGE_EMOJI] ?: "",
+                customBorderColorArgb = prefs[Keys.CUSTOM_BORDER_COLOR] ?: 0xFF38BDF8L,
+                useCustomBorderColor = prefs[Keys.USE_CUSTOM_BORDER_COLOR] ?: false,
+                accentDotColorArgb = prefs[Keys.ACCENT_DOT_COLOR] ?: 0xFF38BDF8L,
+                showAccentDot = prefs[Keys.SHOW_ACCENT_DOT] ?: false,
                 backgroundAlpha = (prefs[Keys.BACKGROUND_ALPHA] ?: 0.84f).coerceIn(0f, 1f),
                 transparentBackground = prefs[Keys.TRANSPARENT_BG] ?: false,
                 overallAlpha = (prefs[Keys.OVERALL_ALPHA] ?: 1.0f).coerceIn(0.25f, 1.0f),
+                ghostModeEnabled = prefs[Keys.GHOST_MODE_ENABLED] ?: false,
+                hourlyChimeEnabled = prefs[Keys.HOURLY_CHIME_ENABLED] ?: false,
+                quickNoteText = prefs[Keys.QUICK_NOTE_TEXT] ?: "",
                 shortcutsEnabled = prefs[Keys.SHORTCUTS_ENABLED] ?: true,
+                launchInFreeformMode = prefs[Keys.LAUNCH_FREEFORM] ?: true,
+                freeformWindowSize = parseEnum(prefs[Keys.FREEFORM_WINDOW_SIZE], FreeformWindowSize.MEDIUM),
+                focusTimerMinutes = (prefs[Keys.FOCUS_TIMER_MINUTES] ?: 25).coerceIn(1, 120),
                 shortcutIconShape = parseEnum(prefs[Keys.SHORTCUT_ICON_SHAPE], ShortcutIconShape.SQUIRCLE),
-                shortcutIconSizeDp = (prefs[Keys.SHORTCUT_ICON_SIZE_DP] ?: 40).coerceIn(28, 60),
+                shortcutIconSizeDp = (prefs[Keys.SHORTCUT_ICON_SIZE_DP] ?: 38).coerceIn(28, 60),
                 tapClockTogglesShortcuts = prefs[Keys.TAP_CLOCK_TOGGLES_SHORTCUTS] ?: true,
                 autoCollapseShortcuts = prefs[Keys.AUTO_COLLAPSE_SHORTCUTS] ?: true,
                 autoStartOnBoot = prefs[Keys.AUTO_START_ON_BOOT] ?: false,
@@ -120,6 +169,10 @@ class SettingsRepository private constructor(private val context: Context) {
 
     suspend fun setClockEnabled(enabled: Boolean) {
         context.floatingClockDataStore.edit { it[Keys.IS_CLOCK_ENABLED] = enabled }
+    }
+
+    suspend fun setPositionLocked(locked: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.IS_POSITION_LOCKED] = locked }
     }
 
     suspend fun updatePosition(x: Int, y: Int) {
@@ -138,18 +191,26 @@ class SettingsRepository private constructor(private val context: Context) {
 
     suspend fun setClockScale(scale: Float) {
         context.floatingClockDataStore.edit {
-            it[Keys.CLOCK_SCALE] = scale.coerceIn(0.50f, 2.40f)
+            it[Keys.CLOCK_SCALE] = scale.coerceIn(0.45f, 2.40f)
         }
     }
 
     suspend fun setClockPaddingScale(paddingScale: Float) {
         context.floatingClockDataStore.edit {
-            it[Keys.CLOCK_PADDING_SCALE] = paddingScale.coerceIn(0.45f, 1.80f)
+            it[Keys.CLOCK_PADDING_SCALE] = paddingScale.coerceIn(0.30f, 1.80f)
         }
     }
 
+    suspend fun setCompactMode(compact: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.COMPACT_MODE] = compact }
+    }
+
     suspend fun setClockShape(shape: ClockShape) {
-        context.floatingClockDataStore.edit { it[Keys.CLOCK_SHAPE] = shape.name }
+        context.floatingClockDataStore.edit {
+            it[Keys.CLOCK_SHAPE] = shape.name
+            it[Keys.CLOCK_VISUAL_THEME] = ClockVisualTheme.CUSTOM.name
+            it[Keys.ACTIVE_CUSTOM_THEME_ID] = ""
+        }
     }
 
     suspend fun setCustomCornerRadiusDp(radiusDp: Int) {
@@ -160,6 +221,14 @@ class SettingsRepository private constructor(private val context: Context) {
 
     suspend fun setClockLayoutMode(mode: ClockLayoutMode) {
         context.floatingClockDataStore.edit { it[Keys.CLOCK_LAYOUT_MODE] = mode.name }
+    }
+
+    suspend fun setClockFontStyle(fontStyle: ClockFontStyle) {
+        context.floatingClockDataStore.edit { it[Keys.CLOCK_FONT_STYLE] = fontStyle.name }
+    }
+
+    suspend fun setClockFontWeight(weight: ClockFontWeight) {
+        context.floatingClockDataStore.edit { it[Keys.CLOCK_FONT_WEIGHT] = weight.name }
     }
 
     suspend fun setIs24Hour(is24Hour: Boolean) {
@@ -179,6 +248,10 @@ class SettingsRepository private constructor(private val context: Context) {
             it[Keys.DATE_DISPLAY_MODE] = mode.name
             it[Keys.SHOW_DATE_LEGACY] = mode != DateDisplayMode.HIDDEN
         }
+    }
+
+    suspend fun setShowBattery(showBattery: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.SHOW_BATTERY] = showBattery }
     }
 
     suspend fun setShowDivider(showDivider: Boolean) {
@@ -204,11 +277,34 @@ class SettingsRepository private constructor(private val context: Context) {
     }
 
     suspend fun setClockTextColor(colorArgb: Long) {
-        context.floatingClockDataStore.edit { it[Keys.CLOCK_TEXT_COLOR] = colorArgb }
+        context.floatingClockDataStore.edit {
+            it[Keys.CLOCK_TEXT_COLOR] = colorArgb
+            it[Keys.CLOCK_VISUAL_THEME] = ClockVisualTheme.CUSTOM.name
+            it[Keys.ACTIVE_CUSTOM_THEME_ID] = ""
+        }
     }
 
     suspend fun setBackgroundColor(colorArgb: Long) {
-        context.floatingClockDataStore.edit { it[Keys.CLOCK_BG_COLOR] = colorArgb }
+        context.floatingClockDataStore.edit {
+            it[Keys.CLOCK_BG_COLOR] = colorArgb
+            it[Keys.CLOCK_VISUAL_THEME] = ClockVisualTheme.CUSTOM.name
+            it[Keys.ACTIVE_CUSTOM_THEME_ID] = ""
+        }
+    }
+
+    suspend fun setGradient(enabled: Boolean, colorArgb: Long? = null) {
+        context.floatingClockDataStore.edit {
+            it[Keys.GRADIENT_ENABLED] = enabled
+            if (colorArgb != null) it[Keys.CLOCK_GRADIENT_COLOR] = colorArgb
+        }
+    }
+
+    suspend fun setGlowEnabled(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.GLOW_ENABLED] = enabled }
+    }
+
+    suspend fun setBadgeEmoji(emoji: String) {
+        context.floatingClockDataStore.edit { it[Keys.BADGE_EMOJI] = emoji }
     }
 
     suspend fun setBackgroundAlpha(alpha: Float) {
@@ -232,8 +328,34 @@ class SettingsRepository private constructor(private val context: Context) {
         }
     }
 
+    suspend fun setGhostModeEnabled(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.GHOST_MODE_ENABLED] = enabled }
+    }
+
+    suspend fun setHourlyChimeEnabled(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.HOURLY_CHIME_ENABLED] = enabled }
+    }
+
+    suspend fun setQuickNoteText(text: String) {
+        context.floatingClockDataStore.edit { it[Keys.QUICK_NOTE_TEXT] = text.take(2000) }
+    }
+
     suspend fun setShortcutsEnabled(enabled: Boolean) {
         context.floatingClockDataStore.edit { it[Keys.SHORTCUTS_ENABLED] = enabled }
+    }
+
+    suspend fun setLaunchInFreeformMode(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.LAUNCH_FREEFORM] = enabled }
+    }
+
+    suspend fun setFreeformWindowSize(size: FreeformWindowSize) {
+        context.floatingClockDataStore.edit { it[Keys.FREEFORM_WINDOW_SIZE] = size.name }
+    }
+
+    suspend fun setFocusTimerMinutes(minutes: Int) {
+        context.floatingClockDataStore.edit {
+            it[Keys.FOCUS_TIMER_MINUTES] = minutes.coerceIn(1, 120)
+        }
     }
 
     suspend fun setShortcutIconShape(shape: ShortcutIconShape) {
@@ -272,33 +394,305 @@ class SettingsRepository private constructor(private val context: Context) {
         }
     }
 
+    suspend fun saveAndApplyCustomTheme(theme: UserCustomTheme) {
+        context.floatingClockDataStore.edit { prefs ->
+            val current = decodeCustomThemes(prefs[Keys.CUSTOM_THEMES_JSON]).toMutableList()
+            val existingIdx = current.indexOfFirst { it.id == theme.id }
+            if (existingIdx >= 0) {
+                current[existingIdx] = theme
+            } else {
+                current.add(0, theme)
+            }
+            prefs[Keys.CUSTOM_THEMES_JSON] = encodeCustomThemes(current)
+            applyCustomThemeToPrefs(prefs, theme)
+        }
+    }
+
+    suspend fun applyCustomTheme(theme: UserCustomTheme) {
+        context.floatingClockDataStore.edit { prefs ->
+            applyCustomThemeToPrefs(prefs, theme)
+        }
+    }
+
+    suspend fun deleteCustomTheme(themeId: String) {
+        context.floatingClockDataStore.edit { prefs ->
+            val updated = decodeCustomThemes(prefs[Keys.CUSTOM_THEMES_JSON]).filterNot { it.id == themeId }
+            prefs[Keys.CUSTOM_THEMES_JSON] = encodeCustomThemes(updated)
+            if (prefs[Keys.ACTIVE_CUSTOM_THEME_ID] == themeId) {
+                prefs[Keys.ACTIVE_CUSTOM_THEME_ID] = ""
+            }
+        }
+    }
+
+    private fun applyCustomThemeToPrefs(
+        prefs: androidx.datastore.preferences.core.MutablePreferences,
+        theme: UserCustomTheme
+    ) {
+        prefs[Keys.CLOCK_VISUAL_THEME] = ClockVisualTheme.CUSTOM.name
+        prefs[Keys.ACTIVE_CUSTOM_THEME_ID] = theme.id
+        prefs[Keys.CLOCK_SHAPE] = theme.clockShape.name
+        prefs[Keys.CUSTOM_CORNER_RADIUS_DP] = theme.customCornerRadiusDp.coerceIn(0, 36)
+        prefs[Keys.CLOCK_LAYOUT_MODE] = theme.clockLayoutMode.name
+        prefs[Keys.CLOCK_FONT_STYLE] = theme.clockFontStyle.name
+        prefs[Keys.CLOCK_FONT_WEIGHT] = theme.clockFontWeight.name
+        prefs[Keys.CLOCK_SCALE] = theme.clockScale.coerceIn(0.45f, 2.40f)
+        prefs[Keys.CLOCK_PADDING_SCALE] = theme.clockPaddingScale.coerceIn(0.30f, 1.80f)
+        prefs[Keys.COMPACT_MODE] = theme.compactMode
+        prefs[Keys.CLOCK_TEXT_COLOR] = theme.clockTextColorArgb
+        prefs[Keys.CLOCK_BG_COLOR] = theme.clockBackgroundColorArgb
+        prefs[Keys.GRADIENT_ENABLED] = theme.gradientEnabled
+        prefs[Keys.CLOCK_GRADIENT_COLOR] = theme.clockGradientColorArgb
+        prefs[Keys.GLOW_ENABLED] = theme.glowEnabled
+        prefs[Keys.BADGE_EMOJI] = theme.badgeEmoji
+        prefs[Keys.CUSTOM_BORDER_COLOR] = theme.customBorderColorArgb
+        prefs[Keys.USE_CUSTOM_BORDER_COLOR] = theme.useCustomBorderColor
+        prefs[Keys.ACCENT_DOT_COLOR] = theme.accentDotColorArgb
+        prefs[Keys.SHOW_ACCENT_DOT] = theme.showAccentDot
+        prefs[Keys.BACKGROUND_ALPHA] = theme.backgroundAlpha.coerceIn(0f, 1f)
+        prefs[Keys.TRANSPARENT_BG] = theme.transparentBackground
+        prefs[Keys.SHOW_BORDER] = theme.showBorder
+        prefs[Keys.BORDER_WIDTH_DP] = theme.borderWidthDp.coerceIn(0.5f, 3.5f)
+        prefs[Keys.SHOW_SHADOW] = theme.showShadow
+        prefs[Keys.SHOW_DIVIDER] = theme.showDivider
+        prefs[Keys.SHOW_SECONDS] = theme.showSeconds
+        prefs[Keys.SHOW_BATTERY] = theme.showBattery
+        prefs[Keys.DATE_DISPLAY_MODE] = theme.dateDisplayMode.name
+        prefs[Keys.SHOW_DATE_LEGACY] = theme.dateDisplayMode != DateDisplayMode.HIDDEN
+    }
+
+    suspend fun applyVisualTheme(theme: ClockVisualTheme) {
+        context.floatingClockDataStore.edit { prefs ->
+            prefs[Keys.CLOCK_VISUAL_THEME] = theme.name
+            prefs[Keys.ACTIVE_CUSTOM_THEME_ID] = ""
+            prefs[Keys.USE_CUSTOM_BORDER_COLOR] = false
+            prefs[Keys.SHOW_ACCENT_DOT] = false
+            prefs[Keys.GRADIENT_ENABLED] = false
+            prefs[Keys.GLOW_ENABLED] = false
+            prefs[Keys.BADGE_EMOJI] = ""
+            when (theme) {
+                ClockVisualTheme.HYPER_OS -> {
+                    prefs[Keys.CLOCK_SHAPE] = ClockShape.SQUIRCLE.name
+                    prefs[Keys.CLOCK_LAYOUT_MODE] = ClockLayoutMode.HORIZONTAL.name
+                    prefs[Keys.CLOCK_FONT_STYLE] = ClockFontStyle.OUTFIT.name
+                    prefs[Keys.CLOCK_FONT_WEIGHT] = ClockFontWeight.BOLD.name
+                    prefs[Keys.CLOCK_SCALE] = 0.95f
+                    prefs[Keys.CLOCK_PADDING_SCALE] = 0.80f
+                    prefs[Keys.COMPACT_MODE] = false
+                    prefs[Keys.CLOCK_TEXT_COLOR] = 0xFFFFFFFFL
+                    prefs[Keys.CLOCK_BG_COLOR] = 0xFF0F172AL
+                    prefs[Keys.GRADIENT_ENABLED] = true
+                    prefs[Keys.CLOCK_GRADIENT_COLOR] = 0xFF1E293BL
+                    prefs[Keys.BACKGROUND_ALPHA] = 0.86f
+                    prefs[Keys.TRANSPARENT_BG] = false
+                    prefs[Keys.SHOW_BORDER] = true
+                    prefs[Keys.BORDER_WIDTH_DP] = 1.0f
+                    prefs[Keys.SHOW_SHADOW] = true
+                    prefs[Keys.SHOW_DIVIDER] = true
+                    prefs[Keys.DATE_DISPLAY_MODE] = DateDisplayMode.DAY_AND_DATE.name
+                    prefs[Keys.SHOW_BATTERY] = true
+                    prefs[Keys.SHOW_ACCENT_DOT] = true
+                    prefs[Keys.ACCENT_DOT_COLOR] = 0xFF38BDF8L
+                }
+                ClockVisualTheme.DYNAMIC_ISLAND -> {
+                    prefs[Keys.CLOCK_SHAPE] = ClockShape.PILL.name
+                    prefs[Keys.CLOCK_LAYOUT_MODE] = ClockLayoutMode.HORIZONTAL.name
+                    prefs[Keys.CLOCK_FONT_STYLE] = ClockFontStyle.CONDENSED.name
+                    prefs[Keys.CLOCK_FONT_WEIGHT] = ClockFontWeight.BOLD.name
+                    prefs[Keys.CLOCK_SCALE] = 0.82f
+                    prefs[Keys.CLOCK_PADDING_SCALE] = 0.55f
+                    prefs[Keys.COMPACT_MODE] = true
+                    prefs[Keys.CLOCK_TEXT_COLOR] = 0xFFFFFFFFL
+                    prefs[Keys.CLOCK_BG_COLOR] = 0xFF000000L
+                    prefs[Keys.BACKGROUND_ALPHA] = 0.96f
+                    prefs[Keys.TRANSPARENT_BG] = false
+                    prefs[Keys.SHOW_BORDER] = true
+                    prefs[Keys.BORDER_WIDTH_DP] = 0.75f
+                    prefs[Keys.SHOW_SHADOW] = true
+                    prefs[Keys.SHOW_DIVIDER] = false
+                    prefs[Keys.DATE_DISPLAY_MODE] = DateDisplayMode.SHORT_NUMERIC.name
+                    prefs[Keys.SHOW_BATTERY] = true
+                }
+                ClockVisualTheme.NOTHING_DOT -> {
+                    prefs[Keys.CLOCK_SHAPE] = ClockShape.SHARP.name
+                    prefs[Keys.CLOCK_LAYOUT_MODE] = ClockLayoutMode.HORIZONTAL.name
+                    prefs[Keys.CLOCK_FONT_STYLE] = ClockFontStyle.MONO.name
+                    prefs[Keys.CLOCK_FONT_WEIGHT] = ClockFontWeight.MEDIUM.name
+                    prefs[Keys.CLOCK_SCALE] = 0.88f
+                    prefs[Keys.CLOCK_PADDING_SCALE] = 0.68f
+                    prefs[Keys.COMPACT_MODE] = true
+                    prefs[Keys.CLOCK_TEXT_COLOR] = 0xFFFFFFFFL
+                    prefs[Keys.CLOCK_BG_COLOR] = 0xFF111111L
+                    prefs[Keys.BACKGROUND_ALPHA] = 0.92f
+                    prefs[Keys.TRANSPARENT_BG] = false
+                    prefs[Keys.SHOW_BORDER] = true
+                    prefs[Keys.BORDER_WIDTH_DP] = 1.0f
+                    prefs[Keys.SHOW_SHADOW] = false
+                    prefs[Keys.SHOW_DIVIDER] = true
+                    prefs[Keys.DATE_DISPLAY_MODE] = DateDisplayMode.DATE_ONLY.name
+                    prefs[Keys.SHOW_BATTERY] = true
+                    prefs[Keys.SHOW_ACCENT_DOT] = true
+                    prefs[Keys.ACCENT_DOT_COLOR] = 0xFFEF4444L
+                }
+                ClockVisualTheme.ONE_UI_FROST -> {
+                    prefs[Keys.CLOCK_SHAPE] = ClockShape.ROUNDED.name
+                    prefs[Keys.CUSTOM_CORNER_RADIUS_DP] = 22
+                    prefs[Keys.CLOCK_LAYOUT_MODE] = ClockLayoutMode.STACKED.name
+                    prefs[Keys.CLOCK_FONT_STYLE] = ClockFontStyle.ROUNDED_SANS.name
+                    prefs[Keys.CLOCK_FONT_WEIGHT] = ClockFontWeight.BOLD.name
+                    prefs[Keys.CLOCK_SCALE] = 0.95f
+                    prefs[Keys.CLOCK_PADDING_SCALE] = 0.78f
+                    prefs[Keys.COMPACT_MODE] = false
+                    prefs[Keys.CLOCK_TEXT_COLOR] = 0xFF0F172AL
+                    prefs[Keys.CLOCK_BG_COLOR] = 0xFFFFFFFFL
+                    prefs[Keys.BACKGROUND_ALPHA] = 0.88f
+                    prefs[Keys.TRANSPARENT_BG] = false
+                    prefs[Keys.SHOW_BORDER] = true
+                    prefs[Keys.BORDER_WIDTH_DP] = 1.0f
+                    prefs[Keys.SHOW_SHADOW] = true
+                    prefs[Keys.SHOW_DIVIDER] = false
+                    prefs[Keys.DATE_DISPLAY_MODE] = DateDisplayMode.DAY_AND_DATE.name
+                    prefs[Keys.SHOW_BATTERY] = true
+                }
+                ClockVisualTheme.RETRO_CASIO -> {
+                    prefs[Keys.CLOCK_SHAPE] = ClockShape.SHARP.name
+                    prefs[Keys.CLOCK_LAYOUT_MODE] = ClockLayoutMode.HORIZONTAL.name
+                    prefs[Keys.CLOCK_FONT_STYLE] = ClockFontStyle.CYBER.name
+                    prefs[Keys.CLOCK_FONT_WEIGHT] = ClockFontWeight.BOLD.name
+                    prefs[Keys.CLOCK_SCALE] = 0.85f
+                    prefs[Keys.CLOCK_PADDING_SCALE] = 0.62f
+                    prefs[Keys.COMPACT_MODE] = true
+                    prefs[Keys.CLOCK_TEXT_COLOR] = 0xFF34D399L
+                    prefs[Keys.CLOCK_BG_COLOR] = 0xFF0F2922L
+                    prefs[Keys.BACKGROUND_ALPHA] = 0.92f
+                    prefs[Keys.TRANSPARENT_BG] = false
+                    prefs[Keys.SHOW_BORDER] = true
+                    prefs[Keys.BORDER_WIDTH_DP] = 1.5f
+                    prefs[Keys.USE_CUSTOM_BORDER_COLOR] = true
+                    prefs[Keys.CUSTOM_BORDER_COLOR] = 0xFF34D399L
+                    prefs[Keys.GLOW_ENABLED] = true
+                    prefs[Keys.SHOW_SHADOW] = false
+                    prefs[Keys.SHOW_SECONDS] = true
+                    prefs[Keys.SHOW_DIVIDER] = true
+                    prefs[Keys.DATE_DISPLAY_MODE] = DateDisplayMode.SHORT_NUMERIC.name
+                    prefs[Keys.SHOW_BATTERY] = true
+                }
+                ClockVisualTheme.PIXEL_PASTEL -> {
+                    prefs[Keys.CLOCK_SHAPE] = ClockShape.CIRCLE.name
+                    prefs[Keys.CLOCK_LAYOUT_MODE] = ClockLayoutMode.STACKED.name
+                    prefs[Keys.CLOCK_FONT_STYLE] = ClockFontStyle.DISPLAY.name
+                    prefs[Keys.CLOCK_FONT_WEIGHT] = ClockFontWeight.BOLD.name
+                    prefs[Keys.CLOCK_SCALE] = 0.90f
+                    prefs[Keys.CLOCK_PADDING_SCALE] = 0.72f
+                    prefs[Keys.COMPACT_MODE] = true
+                    prefs[Keys.CLOCK_TEXT_COLOR] = 0xFF60A5FAL
+                    prefs[Keys.CLOCK_BG_COLOR] = 0xFF0C2340L
+                    prefs[Keys.BACKGROUND_ALPHA] = 0.90f
+                    prefs[Keys.TRANSPARENT_BG] = false
+                    prefs[Keys.SHOW_BORDER] = true
+                    prefs[Keys.BORDER_WIDTH_DP] = 1.25f
+                    prefs[Keys.SHOW_SHADOW] = true
+                    prefs[Keys.SHOW_DIVIDER] = true
+                    prefs[Keys.DATE_DISPLAY_MODE] = DateDisplayMode.DAY_ONLY.name
+                    prefs[Keys.SHOW_BATTERY] = true
+                }
+                ClockVisualTheme.CYBER_NEON -> {
+                    prefs[Keys.CLOCK_SHAPE] = ClockShape.CUT.name
+                    prefs[Keys.CUSTOM_CORNER_RADIUS_DP] = 14
+                    prefs[Keys.CLOCK_LAYOUT_MODE] = ClockLayoutMode.HORIZONTAL.name
+                    prefs[Keys.CLOCK_FONT_STYLE] = ClockFontStyle.CYBER.name
+                    prefs[Keys.CLOCK_FONT_WEIGHT] = ClockFontWeight.BOLD.name
+                    prefs[Keys.CLOCK_SCALE] = 0.92f
+                    prefs[Keys.CLOCK_PADDING_SCALE] = 0.68f
+                    prefs[Keys.COMPACT_MODE] = true
+                    prefs[Keys.CLOCK_TEXT_COLOR] = 0xFF38BDF8L
+                    prefs[Keys.CLOCK_BG_COLOR] = 0xFF000000L
+                    prefs[Keys.GRADIENT_ENABLED] = true
+                    prefs[Keys.CLOCK_GRADIENT_COLOR] = 0xFF0C2340L
+                    prefs[Keys.GLOW_ENABLED] = true
+                    prefs[Keys.BACKGROUND_ALPHA] = 0.92f
+                    prefs[Keys.TRANSPARENT_BG] = false
+                    prefs[Keys.SHOW_BORDER] = true
+                    prefs[Keys.BORDER_WIDTH_DP] = 1.5f
+                    prefs[Keys.USE_CUSTOM_BORDER_COLOR] = true
+                    prefs[Keys.CUSTOM_BORDER_COLOR] = 0xFF38BDF8L
+                    prefs[Keys.SHOW_SHADOW] = true
+                    prefs[Keys.SHOW_DIVIDER] = true
+                    prefs[Keys.DATE_DISPLAY_MODE] = DateDisplayMode.SHORT_NUMERIC.name
+                    prefs[Keys.SHOW_BATTERY] = true
+                }
+                ClockVisualTheme.BLACK_GLASS -> {
+                    prefs[Keys.CLOCK_SHAPE] = ClockShape.PILL.name
+                    prefs[Keys.CLOCK_LAYOUT_MODE] = ClockLayoutMode.HORIZONTAL.name
+                    prefs[Keys.CLOCK_FONT_STYLE] = ClockFontStyle.OUTFIT.name
+                    prefs[Keys.CLOCK_FONT_WEIGHT] = ClockFontWeight.MEDIUM.name
+                    prefs[Keys.CLOCK_SCALE] = 0.92f
+                    prefs[Keys.CLOCK_PADDING_SCALE] = 0.65f
+                    prefs[Keys.COMPACT_MODE] = true
+                    prefs[Keys.CLOCK_TEXT_COLOR] = 0xFFFFFFFFL
+                    prefs[Keys.CLOCK_BG_COLOR] = 0xFF000000L
+                    prefs[Keys.BACKGROUND_ALPHA] = 0.42f
+                    prefs[Keys.TRANSPARENT_BG] = false
+                    prefs[Keys.SHOW_BORDER] = true
+                    prefs[Keys.BORDER_WIDTH_DP] = 0.75f
+                    prefs[Keys.SHOW_SHADOW] = true
+                    prefs[Keys.SHOW_SECONDS] = true
+                    prefs[Keys.SHOW_DIVIDER] = false
+                    prefs[Keys.DATE_DISPLAY_MODE] = DateDisplayMode.HIDDEN.name
+                    prefs[Keys.SHOW_DATE_LEGACY] = false
+                    prefs[Keys.SHOW_BATTERY] = false
+                }
+                ClockVisualTheme.CUSTOM -> Unit
+            }
+        }
+    }
+
     suspend fun resetVisualAndBehaviorSettings() {
         context.floatingClockDataStore.edit { prefs ->
+            prefs[Keys.IS_POSITION_LOCKED] = false
             prefs[Keys.POSITION_X] = -1
             prefs[Keys.POSITION_Y] = 180
             prefs[Keys.CLOCK_SCALE] = 1.0f
-            prefs[Keys.CLOCK_PADDING_SCALE] = 1.0f
-            prefs[Keys.CLOCK_SHAPE] = ClockShape.ROUNDED.name
+            prefs[Keys.CLOCK_PADDING_SCALE] = 0.85f
+            prefs[Keys.COMPACT_MODE] = false
+            prefs[Keys.CLOCK_VISUAL_THEME] = ClockVisualTheme.HYPER_OS.name
+            prefs[Keys.ACTIVE_CUSTOM_THEME_ID] = ""
+            prefs[Keys.CLOCK_SHAPE] = ClockShape.SQUIRCLE.name
             prefs[Keys.CUSTOM_CORNER_RADIUS_DP] = 18
             prefs[Keys.CLOCK_LAYOUT_MODE] = ClockLayoutMode.HORIZONTAL.name
+            prefs[Keys.CLOCK_FONT_STYLE] = ClockFontStyle.OUTFIT.name
+            prefs[Keys.CLOCK_FONT_WEIGHT] = ClockFontWeight.BOLD.name
             prefs[Keys.IS_24_HOUR] = true
             prefs[Keys.SHOW_SECONDS] = false
             prefs[Keys.SHOW_AM_PM] = true
             prefs[Keys.DATE_DISPLAY_MODE] = DateDisplayMode.DAY_AND_DATE.name
             prefs[Keys.SHOW_DATE_LEGACY] = true
+            prefs[Keys.SHOW_BATTERY] = true
             prefs[Keys.SHOW_DIVIDER] = true
             prefs[Keys.SHOW_EXPAND_ARROW] = true
             prefs[Keys.SHOW_BORDER] = true
             prefs[Keys.BORDER_WIDTH_DP] = 1.0f
             prefs[Keys.SHOW_SHADOW] = true
             prefs[Keys.CLOCK_TEXT_COLOR] = 0xFFFFFFFFL
-            prefs[Keys.CLOCK_BG_COLOR] = 0xFF0F172A
+            prefs[Keys.CLOCK_BG_COLOR] = 0xFF0F172AL
+            prefs[Keys.GRADIENT_ENABLED] = true
+            prefs[Keys.CLOCK_GRADIENT_COLOR] = 0xFF1E293BL
+            prefs[Keys.GLOW_ENABLED] = false
+            prefs[Keys.BADGE_EMOJI] = ""
+            prefs[Keys.CUSTOM_BORDER_COLOR] = 0xFF38BDF8L
+            prefs[Keys.USE_CUSTOM_BORDER_COLOR] = false
+            prefs[Keys.ACCENT_DOT_COLOR] = 0xFF38BDF8L
+            prefs[Keys.SHOW_ACCENT_DOT] = true
             prefs[Keys.BACKGROUND_ALPHA] = 0.84f
             prefs[Keys.TRANSPARENT_BG] = false
             prefs[Keys.OVERALL_ALPHA] = 1.0f
+            prefs[Keys.GHOST_MODE_ENABLED] = false
+            prefs[Keys.HOURLY_CHIME_ENABLED] = false
             prefs[Keys.SHORTCUTS_ENABLED] = true
+            prefs[Keys.LAUNCH_FREEFORM] = true
+            prefs[Keys.FREEFORM_WINDOW_SIZE] = FreeformWindowSize.MEDIUM.name
+            prefs[Keys.FOCUS_TIMER_MINUTES] = 25
             prefs[Keys.SHORTCUT_ICON_SHAPE] = ShortcutIconShape.SQUIRCLE.name
-            prefs[Keys.SHORTCUT_ICON_SIZE_DP] = 40
+            prefs[Keys.SHORTCUT_ICON_SIZE_DP] = 38
             prefs[Keys.TAP_CLOCK_TOGGLES_SHORTCUTS] = true
             prefs[Keys.AUTO_COLLAPSE_SHORTCUTS] = true
             prefs[Keys.SNAP_TO_EDGE] = false
@@ -352,6 +746,105 @@ class SettingsRepository private constructor(private val context: Context) {
                                 )
                             )
                         }
+                    }
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+
+        internal fun encodeCustomThemes(themes: List<UserCustomTheme>): String {
+            val array = JSONArray()
+            themes.forEach { theme ->
+                val obj = JSONObject().apply {
+                    put("id", theme.id)
+                    put("name", theme.name)
+                    put("shape", theme.clockShape.name)
+                    put("radius", theme.customCornerRadiusDp)
+                    put("layout", theme.clockLayoutMode.name)
+                    put("font", theme.clockFontStyle.name)
+                    put("weight", theme.clockFontWeight.name)
+                    put("scale", theme.clockScale.toDouble())
+                    put("pad", theme.clockPaddingScale.toDouble())
+                    put("compact", theme.compactMode)
+                    put("textColor", theme.clockTextColorArgb)
+                    put("bgColor", theme.clockBackgroundColorArgb)
+                    put("gradientOn", theme.gradientEnabled)
+                    put("gradientColor", theme.clockGradientColorArgb)
+                    put("glowOn", theme.glowEnabled)
+                    put("badge", theme.badgeEmoji)
+                    put("borderColor", theme.customBorderColorArgb)
+                    put("useBorderColor", theme.useCustomBorderColor)
+                    put("dotColor", theme.accentDotColorArgb)
+                    put("showDot", theme.showAccentDot)
+                    put("bgAlpha", theme.backgroundAlpha.toDouble())
+                    put("transparent", theme.transparentBackground)
+                    put("showBorder", theme.showBorder)
+                    put("borderWidth", theme.borderWidthDp.toDouble())
+                    put("showShadow", theme.showShadow)
+                    put("showDivider", theme.showDivider)
+                    put("showSeconds", theme.showSeconds)
+                    put("showBattery", theme.showBattery)
+                    put("dateMode", theme.dateDisplayMode.name)
+                }
+                array.put(obj)
+            }
+            return array.toString()
+        }
+
+        internal fun decodeCustomThemes(raw: String?): List<UserCustomTheme> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return try {
+                val array = JSONArray(raw)
+                buildList(array.length()) {
+                    for (i in 0 until array.length()) {
+                        val obj = array.optJSONObject(i) ?: continue
+                        val id = obj.optString("id")
+                        val name = obj.optString("name")
+                        if (id.isBlank() || name.isBlank()) continue
+                        add(
+                            UserCustomTheme(
+                                id = id,
+                                name = name,
+                                clockShape = ClockShape.entries.firstOrNull {
+                                    it.name == obj.optString("shape")
+                                } ?: ClockShape.SQUIRCLE,
+                                customCornerRadiusDp = obj.optInt("radius", 18).coerceIn(0, 36),
+                                clockLayoutMode = ClockLayoutMode.entries.firstOrNull {
+                                    it.name == obj.optString("layout")
+                                } ?: ClockLayoutMode.HORIZONTAL,
+                                clockFontStyle = ClockFontStyle.entries.firstOrNull {
+                                    it.name == obj.optString("font")
+                                } ?: ClockFontStyle.OUTFIT,
+                                clockFontWeight = ClockFontWeight.entries.firstOrNull {
+                                    it.name == obj.optString("weight")
+                                } ?: ClockFontWeight.BOLD,
+                                clockScale = obj.optDouble("scale", 0.95).toFloat().coerceIn(0.45f, 2.40f),
+                                clockPaddingScale = obj.optDouble("pad", 0.80).toFloat().coerceIn(0.30f, 1.80f),
+                                compactMode = obj.optBoolean("compact", false),
+                                clockTextColorArgb = obj.optLong("textColor", 0xFFFFFFFFL),
+                                clockBackgroundColorArgb = obj.optLong("bgColor", 0xFF0F172AL),
+                                gradientEnabled = obj.optBoolean("gradientOn", false),
+                                clockGradientColorArgb = obj.optLong("gradientColor", 0xFF1E3A8AL),
+                                glowEnabled = obj.optBoolean("glowOn", false),
+                                badgeEmoji = obj.optString("badge", ""),
+                                customBorderColorArgb = obj.optLong("borderColor", 0xFF38BDF8L),
+                                useCustomBorderColor = obj.optBoolean("useBorderColor", false),
+                                accentDotColorArgb = obj.optLong("dotColor", 0xFF38BDF8L),
+                                showAccentDot = obj.optBoolean("showDot", false),
+                                backgroundAlpha = obj.optDouble("bgAlpha", 0.88).toFloat().coerceIn(0f, 1f),
+                                transparentBackground = obj.optBoolean("transparent", false),
+                                showBorder = obj.optBoolean("showBorder", true),
+                                borderWidthDp = obj.optDouble("borderWidth", 1.2).toFloat().coerceIn(0.5f, 3.5f),
+                                showShadow = obj.optBoolean("showShadow", true),
+                                showDivider = obj.optBoolean("showDivider", true),
+                                showSeconds = obj.optBoolean("showSeconds", false),
+                                showBattery = obj.optBoolean("showBattery", true),
+                                dateDisplayMode = DateDisplayMode.entries.firstOrNull {
+                                    it.name == obj.optString("dateMode")
+                                } ?: DateDisplayMode.DAY_AND_DATE
+                            )
+                        )
                     }
                 }
             } catch (_: Exception) {

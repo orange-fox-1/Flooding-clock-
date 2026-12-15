@@ -49,8 +49,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,7 +74,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.model.UserCustomTheme
 import com.example.ui.FloatingClockViewModel
+import com.example.ui.components.ThemeEditorDialog
 import com.example.ui.screens.AppearanceScreen
 import com.example.ui.screens.ControlCenterScreen
 import com.example.ui.screens.SettingsScreen
@@ -205,6 +209,10 @@ fun FloatingClockApp(
 
         val msgPositionReset = stringResource(R.string.msg_position_reset)
         val msgSettingsReset = stringResource(R.string.msg_settings_reset)
+        val msgThemeSaved = stringResource(R.string.msg_theme_saved)
+
+        var showThemeEditor by remember { mutableStateOf(false) }
+        var editingCustomTheme by remember { mutableStateOf<UserCustomTheme?>(null) }
 
         BoxWithConstraints(
             modifier = Modifier
@@ -311,11 +319,51 @@ fun FloatingClockApp(
                                                 requestOverlayPermission()
                                             }
                                         },
+                                        onToggleLock = { locked ->
+                                            viewModel.setPositionLocked(locked)
+                                        },
                                         onTogglePreviewShortcuts = viewModel::togglePreviewShortcuts,
                                         onResetPosition = {
                                             viewModel.resetPosition()
                                             coroutineScope.launch {
                                                 snackbarHostState.showSnackbar(msgPositionReset)
+                                            }
+                                        },
+                                        onApplyVisualTheme = viewModel::applyVisualTheme,
+                                        onApplyCustomTheme = viewModel::applyCustomTheme,
+                                        onCreateCustomTheme = {
+                                            editingCustomTheme = null
+                                            showThemeEditor = true
+                                        },
+                                        onOpenThemes = { onNavigateTab(NavRoutes.APPEARANCE) },
+                                        onSetLaunchInFreeformMode = viewModel::setLaunchInFreeformMode,
+                                        onSetFreeformWindowSize = viewModel::setFreeformWindowSize,
+                                        onLaunchAppFreeform = { shortcut ->
+                                            if (!viewModel.launchShortcut(shortcut, forceFreeform = true)) {
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.msg_launch_failed, shortcut.label),
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        },
+                                        onOpenMiniApp = { miniType ->
+                                            if (!viewModel.openMiniApp(miniType)) {
+                                                requestOverlayPermission()
+                                            }
+                                        },
+                                        onToggleGhostMode = viewModel::setGhostModeEnabled,
+                                        onOpenShortcuts = { onNavigateTab(NavRoutes.SHORTCUTS) },
+                                        onOpenDeveloperOptions = {
+                                            context.startActivity(
+                                                PermissionUtils.buildDeveloperOptionsIntent(context)
+                                            )
+                                        },
+                                        onSetFocusTimerMinutes = viewModel::setFocusTimerMinutes,
+                                        onStartFocusTimer = { mins ->
+                                            val started = viewModel.startFocusTimerOverlay(mins)
+                                            if (!started) {
+                                                requestOverlayPermission()
                                             }
                                         },
                                         onRequestOverlayPermission = requestOverlayPermission,
@@ -338,15 +386,26 @@ fun FloatingClockApp(
                                         settings = settings,
                                         previewShortcutsExpanded = previewShortcutsExpanded,
                                         onTogglePreviewShortcuts = viewModel::togglePreviewShortcuts,
+                                        onApplyVisualTheme = viewModel::applyVisualTheme,
+                                        onOpenThemeEditor = { customTheme ->
+                                            editingCustomTheme = customTheme
+                                            showThemeEditor = true
+                                        },
+                                        onApplyCustomTheme = viewModel::applyCustomTheme,
+                                        onDeleteCustomTheme = viewModel::deleteCustomTheme,
                                         onSetClockShape = viewModel::setClockShape,
                                         onSetCustomCornerRadiusDp = viewModel::setCustomCornerRadiusDp,
                                         onSetClockLayoutMode = viewModel::setClockLayoutMode,
+                                        onSetClockFontStyle = viewModel::setClockFontStyle,
+                                        onSetClockFontWeight = viewModel::setClockFontWeight,
+                                        onSetCompactMode = viewModel::setCompactMode,
                                         onSetClockScale = viewModel::setClockScale,
                                         onSetClockPaddingScale = viewModel::setClockPaddingScale,
                                         onSetIs24Hour = viewModel::setIs24Hour,
                                         onSetShowSeconds = viewModel::setShowSeconds,
                                         onSetShowAmPm = viewModel::setShowAmPm,
                                         onSetDateDisplayMode = viewModel::setDateDisplayMode,
+                                        onSetShowBattery = viewModel::setShowBattery,
                                         onSetShowDivider = viewModel::setShowDivider,
                                         onSetShowExpandArrow = viewModel::setShowExpandArrow,
                                         onSetShowBorder = viewModel::setShowBorder,
@@ -357,6 +416,9 @@ fun FloatingClockApp(
                                         onSetOverallAlpha = viewModel::setOverallAlpha,
                                         onSetClockTextColor = viewModel::setClockTextColor,
                                         onSetBackgroundColor = viewModel::setBackgroundColor,
+                                        onSetGradient = viewModel::setGradient,
+                                        onSetGlowEnabled = viewModel::setGlowEnabled,
+                                        onSetBadgeEmoji = viewModel::setBadgeEmoji,
                                         onShortcutClick = { shortcut ->
                                             viewModel.launchShortcut(shortcut)
                                         },
@@ -372,6 +434,7 @@ fun FloatingClockApp(
                                         onSetIconShape = viewModel::setShortcutIconShape,
                                         onSetIconSizeDp = viewModel::setShortcutIconSizeDp,
                                         onSetShortcutsEnabled = viewModel::setShortcutsEnabled,
+                                        onSetLaunchInFreeformMode = viewModel::setLaunchInFreeformMode,
                                         onSetTapClockTogglesShortcuts = viewModel::setTapClockTogglesShortcuts,
                                         onSetAutoCollapseShortcuts = viewModel::setAutoCollapseShortcuts,
                                         onToggleAppShortcut = viewModel::toggleShortcutApp,
@@ -385,6 +448,25 @@ fun FloatingClockApp(
                                     SettingsScreen(
                                         settings = settings,
                                         onSetAppThemeMode = viewModel::setAppThemeMode,
+                                        onApplyVisualTheme = viewModel::applyVisualTheme,
+                                        onApplyCustomTheme = viewModel::applyCustomTheme,
+                                        onCreateCustomTheme = {
+                                            editingCustomTheme = null
+                                            showThemeEditor = true
+                                        },
+                                        onSetPositionLocked = viewModel::setPositionLocked,
+                                        onSetShowSeconds = viewModel::setShowSeconds,
+                                        onSetShowBattery = viewModel::setShowBattery,
+                                        onSetShowDate = { show ->
+                                            viewModel.setDateDisplayMode(
+                                                if (show) com.example.model.DateDisplayMode.DAY_AND_DATE
+                                                else com.example.model.DateDisplayMode.HIDDEN
+                                            )
+                                        },
+                                        onSetLaunchInFreeformMode = viewModel::setLaunchInFreeformMode,
+                                        onSetGhostModeEnabled = viewModel::setGhostModeEnabled,
+                                        onSetHourlyChimeEnabled = viewModel::setHourlyChimeEnabled,
+                                        onNavigateToAppearance = { onNavigateTab(NavRoutes.APPEARANCE) },
                                         onSetAutoStartOnBoot = viewModel::setAutoStartOnBoot,
                                         onSetSnapToEdge = viewModel::setSnapToEdge,
                                         onOpenBatteryAppInfo = {
@@ -404,6 +486,22 @@ fun FloatingClockApp(
                         }
                     }
                 }
+            }
+
+            if (showThemeEditor) {
+                ThemeEditorDialog(
+                    initialTheme = editingCustomTheme,
+                    baseSettings = settings,
+                    resolveAppIcon = viewModel::resolveAppIcon,
+                    onDismiss = { showThemeEditor = false },
+                    onSaveAndApply = { customTheme ->
+                        viewModel.saveAndApplyCustomTheme(customTheme)
+                        showThemeEditor = false
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(msgThemeSaved)
+                        }
+                    }
+                )
             }
         }
     }
