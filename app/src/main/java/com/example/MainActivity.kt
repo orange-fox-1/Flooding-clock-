@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -48,6 +49,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +77,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.data.PdfReaderStore
+import com.example.model.MiniAppType
 import com.example.model.UserCustomTheme
+import com.example.service.FloatingClockService
 import com.example.ui.FloatingClockViewModel
 import com.example.ui.components.ThemeEditorDialog
 import com.example.ui.screens.AppearanceScreen
@@ -83,6 +89,7 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.ShortcutsScreen
 import com.example.ui.theme.FloatingClockTheme
 import com.example.util.PermissionUtils
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 object NavRoutes {
@@ -101,18 +108,38 @@ private data class NavTab(
 )
 
 class MainActivity : ComponentActivity() {
+    private val pendingActionSignal = MutableStateFlow<Pair<String?, Long>?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingActionSignal.value = intent?.action to System.currentTimeMillis()
         setContent {
-            FloatingClockApp()
+            val actionPair by pendingActionSignal.collectAsState()
+            FloatingClockApp(
+                pendingAction = actionPair,
+                onConsumeAction = { pendingActionSignal.value = null }
+            )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingActionSignal.value = intent.action to System.currentTimeMillis()
+    }
+
+    companion object {
+        const val ACTION_PICK_PDF = "com.example.action.PICK_PDF"
+        const val ACTION_OPEN_SETTINGS = "com.example.action.OPEN_SETTINGS"
     }
 }
 
 @Composable
 fun FloatingClockApp(
-    viewModel: FloatingClockViewModel = viewModel()
+    viewModel: FloatingClockViewModel = viewModel(),
+    pendingAction: Pair<String?, Long>? = null,
+    onConsumeAction: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -137,6 +164,25 @@ fun FloatingClockApp(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
         viewModel.refreshPermissionsAndSyncService()
+    }
+
+    val pdfPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            coroutineScope.launch {
+                PdfReaderStore.openUri(context, uri)
+                if (PermissionUtils.canDrawOverlays(context)) {
+                    FloatingClockService.openMiniApp(context, MiniAppType.PDF_READER)
+                }
+            }
+        }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -204,6 +250,20 @@ fun FloatingClockApp(
                 }
                 launchSingleTop = true
                 restoreState = true
+            }
+        }
+
+        LaunchedEffect(pendingAction) {
+            val action = pendingAction?.first ?: return@LaunchedEffect
+            when (action) {
+                MainActivity.ACTION_PICK_PDF -> {
+                    onConsumeAction()
+                    pdfPickerLauncher.launch(arrayOf("application/pdf"))
+                }
+                MainActivity.ACTION_OPEN_SETTINGS -> {
+                    onConsumeAction()
+                    onNavigateTab(NavRoutes.SETTINGS)
+                }
             }
         }
 
@@ -353,6 +413,13 @@ fun FloatingClockApp(
                                                 requestOverlayPermission()
                                             }
                                         },
+                                        onOpenCustomMiniApp = { customApp ->
+                                            if (!viewModel.openCustomMiniApp(customApp)) {
+                                                requestOverlayPermission()
+                                            }
+                                        },
+                                        onAddCustomMiniApp = viewModel::addCustomMiniApp,
+                                        onRemoveCustomMiniApp = viewModel::removeCustomMiniApp,
                                         onToggleGhostMode = viewModel::setGhostModeEnabled,
                                         onOpenShortcuts = { onNavigateTab(NavRoutes.SHORTCUTS) },
                                         onOpenDeveloperOptions = {
@@ -414,6 +481,7 @@ fun FloatingClockApp(
                                         onSetShowBattery = viewModel::setShowBattery,
                                         onSetShowFps = viewModel::setShowFps,
                                         onSetShowNetSpeed = viewModel::setShowNetSpeed,
+                                        onSetShowBluetoothBadge = viewModel::setShowBluetoothBadge,
                                         onSetShowDivider = viewModel::setShowDivider,
                                         onSetShowExpandArrow = viewModel::setShowExpandArrow,
                                         onSetShowBorder = viewModel::setShowBorder,
@@ -455,6 +523,8 @@ fun FloatingClockApp(
                                 composable(NavRoutes.SETTINGS) {
                                     SettingsScreen(
                                         settings = settings,
+                                        installedApps = installedApps,
+                                        resolveAppIcon = viewModel::resolveAppIcon,
                                         onSetAppThemeMode = viewModel::setAppThemeMode,
                                         onApplyVisualTheme = viewModel::applyVisualTheme,
                                         onApplyCustomTheme = viewModel::applyCustomTheme,
@@ -467,7 +537,11 @@ fun FloatingClockApp(
                                         onSetShowBattery = viewModel::setShowBattery,
                                         onSetShowFps = viewModel::setShowFps,
                                         onSetShowNetSpeed = viewModel::setShowNetSpeed,
+                                        onSetShowBluetoothBadge = viewModel::setShowBluetoothBadge,
                                         onSetDynamicIslandEnabled = viewModel::setDynamicIslandEnabled,
+                                        onSetMessageDndEnabled = viewModel::setMessageDndEnabled,
+                                        onToggleBlockedMessagePackage = viewModel::toggleBlockedMessagePackage,
+                                        onClearBlockedMessagePackages = viewModel::clearBlockedMessagePackages,
                                         onSetPrayerReminderEnabled = viewModel::setPrayerReminderEnabled,
                                         onSetPrayerLeadMinutes = viewModel::setPrayerLeadMinutes,
                                         onAddQuickControl = viewModel::addQuickControl,

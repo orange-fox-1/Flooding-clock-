@@ -100,6 +100,8 @@ enum class QuickControlAction {
     NET_SPEED,
     CROSSHAIR,
     PRAYER,
+    MEDIA_PLAY_PAUSE,
+    MESSAGE_DND,
     LOCK,
     HIDE;
 
@@ -119,6 +121,10 @@ enum class QuickControlAction {
 
 enum class MiniAppType {
     FREEFORM_APPS,
+    WHATSAPP,
+    TIKTOK,
+    MUSIC_PLAYER,
+    PDF_READER,
     CALCULATOR,
     STICKY_NOTE,
     MINI_BROWSER,
@@ -204,8 +210,11 @@ data class ClockSettings(
     val showBattery: Boolean = true,
     val showFps: Boolean = false,
     val showNetSpeed: Boolean = false,
+    val showBluetoothBadge: Boolean = true,
     val dynamicIslandEnabled: Boolean = true,
     val dynamicIslandTargetLang: String = "ar",
+    val messageDndEnabled: Boolean = false,
+    val blockedMessagePackages: Set<String> = emptySet(),
     val showDivider: Boolean = true,
     val showExpandArrow: Boolean = true,
     val showBorder: Boolean = true,
@@ -257,7 +266,8 @@ data class ClockSettings(
     val prayerLongitude: Double = Double.NaN,
     val prayerCityLabel: String = "",
     val prayerMethodIndex: Int = 0,
-    val quickControls: List<QuickControlAction> = QuickControlAction.defaultControls
+    val quickControls: List<QuickControlAction> = QuickControlAction.defaultControls,
+    val customMiniApps: List<ShortcutApp> = emptyList()
 ) {
     val showDate: Boolean
         get() = dateDisplayMode != DateDisplayMode.HIDDEN

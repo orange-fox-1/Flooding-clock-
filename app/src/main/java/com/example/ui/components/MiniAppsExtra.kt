@@ -46,6 +46,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MarkChatRead
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenshotMonitor
@@ -728,7 +730,14 @@ fun MiniGoogleTranslateBody(
 }
 
 @Composable
-fun MiniMessageReaderBody() {
+fun MiniMessageReaderBody(
+    messageDndEnabled: Boolean = false,
+    blockedPackages: Set<String> = emptySet(),
+    onToggleDnd: (Boolean) -> Unit = {},
+    onBlockApp: (String) -> Unit = {},
+    onUnblockApp: (String) -> Unit = {},
+    onOpenBlockedAppsSettings: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val messages by MessageNotificationStore.messages.collectAsState()
@@ -739,6 +748,7 @@ fun MiniMessageReaderBody() {
     var isSpeaking by remember { mutableStateOf(false) }
     var autoTranslate by remember { mutableStateOf(true) }
     var targetLangIdx by remember { mutableIntStateOf(0) }
+    var showBlockedDrawer by remember { mutableStateOf(false) }
     val targetLang = TARGET_LANGS[targetLangIdx % TARGET_LANGS.size]
 
     // Inline translation cache keyed by "${msg.id}:${targetLang.code}"
@@ -780,8 +790,9 @@ fun MiniMessageReaderBody() {
         }
     }
 
-    LaunchedEffect(messages.firstOrNull()?.id, autoSpeak, ttsReady) {
+    LaunchedEffect(messages.firstOrNull()?.id, autoSpeak, ttsReady, messageDndEnabled, blockedPackages) {
         val newest = messages.firstOrNull() ?: return@LaunchedEffect
+        if (messageDndEnabled || newest.packageName in blockedPackages) return@LaunchedEffect
         if (autoSpeak && ttsReady && newest.id != lastAutoSpokenId) {
             lastAutoSpokenId = newest.id
             val key = "${newest.id}:${targetLang.code}"
@@ -902,6 +913,75 @@ fun MiniMessageReaderBody() {
                 )
             }
 
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (messageDndEnabled) Color(0xFF7F1D1D) else Color(0xFF1E293B))
+                    .border(
+                        1.dp,
+                        if (messageDndEnabled) Color(0xFFFB7185) else Color.Transparent,
+                        RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onToggleDnd(!messageDndEnabled) }
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.NotificationsOff,
+                    contentDescription = stringResource(
+                        if (messageDndEnabled) R.string.mini_msg_dnd_on else R.string.mini_msg_dnd_off
+                    ),
+                    tint = if (messageDndEnabled) Color(0xFFFDA4AF) else Color(0xFFCBD5E1),
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = stringResource(
+                        if (messageDndEnabled) R.string.mini_msg_dnd_on else R.string.mini_msg_dnd_off
+                    ),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1
+                )
+            }
+
+            if (blockedPackages.isNotEmpty() || onOpenBlockedAppsSettings != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (showBlockedDrawer) Color(0xFF78350F) else Color(0xFF1E293B))
+                        .border(
+                            1.dp,
+                            if (blockedPackages.isNotEmpty()) Color(0xFFF59E0B).copy(alpha = 0.6f)
+                            else Color.Transparent,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable { showBlockedDrawer = !showBlockedDrawer }
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Block,
+                        contentDescription = stringResource(R.string.mini_msg_blocked_list),
+                        tint = if (blockedPackages.isNotEmpty()) Color(0xFFFBBF24) else Color(0xFF94A3B8),
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = if (blockedPackages.isNotEmpty()) {
+                            "${stringResource(R.string.mini_msg_blocked_list)} (${blockedPackages.size})"
+                        } else {
+                            stringResource(R.string.mini_msg_blocked_list)
+                        },
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
+            }
+
             if (isSpeaking) {
                 MiniHeaderIconBtn(
                     icon = Icons.Rounded.StopCircle,
@@ -920,6 +1000,118 @@ fun MiniMessageReaderBody() {
                 contentDesc = stringResource(R.string.mini_msg_clear),
                 onClick = { MessageNotificationStore.clearAll() }
             )
+        }
+
+        if (messageDndEnabled) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF450A0A))
+                    .border(1.dp, Color(0xFFFB7185).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                    .clickable { onToggleDnd(false) }
+                    .padding(horizontal = 9.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.NotificationsOff,
+                    contentDescription = null,
+                    tint = Color(0xFFFDA4AF),
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = stringResource(R.string.mini_msg_dnd_banner),
+                    fontSize = 10.sp,
+                    color = Color(0xFFFECDD3),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = showBlockedDrawer) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Color(0xFF131D31))
+                    .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.45f), RoundedCornerShape(11.dp))
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.mini_msg_blocked_list),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFBBF24)
+                    )
+                    if (onOpenBlockedAppsSettings != null) {
+                        Text(
+                            text = stringResource(R.string.action_manage_blocked_apps),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF38BDF8),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(Color(0xFF0C4A6E))
+                                .clickable { onOpenBlockedAppsSettings() }
+                                .padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                if (blockedPackages.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.mini_msg_blocked_none),
+                        fontSize = 10.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        blockedPackages.forEach { pkg ->
+                            val label = remember(pkg) {
+                                runCatching {
+                                    val pm = context.packageManager
+                                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                                }.getOrElse { pkg.substringAfterLast('.') }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF1E293B))
+                                    .clickable { onUnblockApp(pkg) }
+                                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 10.sp,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = label,
+                                    tint = Color(0xFFFB7185),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (!hasAccess) {
@@ -1166,6 +1358,22 @@ fun MiniMessageReaderBody() {
                                 }
                             )
                             Spacer(modifier = Modifier.width(6.dp))
+                            if (msg.packageName.isNotBlank()) {
+                                SmallMsgActionChip(
+                                    icon = Icons.Rounded.Block,
+                                    tint = Color(0xFFFBBF24),
+                                    contentDesc = stringResource(R.string.mini_msg_block_app, msg.appName),
+                                    onClick = {
+                                        onBlockApp(msg.packageName)
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.mini_msg_blocked_toast, msg.appName),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
                             SmallMsgActionChip(
                                 icon = Icons.Rounded.Close,
                                 tint = Color(0xFFFB7185),

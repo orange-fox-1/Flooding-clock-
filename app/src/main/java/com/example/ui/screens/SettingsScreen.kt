@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import android.graphics.drawable.Drawable
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,18 +16,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.BluetoothConnected
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Close
@@ -36,12 +44,14 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SettingsApplications
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapVert
@@ -55,6 +65,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -71,6 +83,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -83,6 +98,7 @@ import com.example.model.AppThemeMode
 import com.example.model.ClockSettings
 import com.example.model.ClockVisualTheme
 import com.example.model.DateDisplayMode
+import com.example.model.InstalledAppInfo
 import com.example.model.QuickControlAction
 import com.example.model.UserCustomTheme
 import com.example.ui.components.ClockThemeCatalog
@@ -95,11 +111,15 @@ import com.example.ui.components.clockFontFamilyFor
 import com.example.ui.components.clockShapeFor
 import com.example.ui.components.quickControlIcon
 import com.example.ui.components.quickControlLabelRes
+import com.example.ui.components.toSafeBitmap
+import com.example.ui.theme.StatusEmerald
 import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
     settings: ClockSettings,
+    installedApps: List<InstalledAppInfo> = emptyList(),
+    resolveAppIcon: (String) -> Drawable? = { null },
     onSetAppThemeMode: (AppThemeMode) -> Unit,
     onApplyVisualTheme: (ClockVisualTheme) -> Unit,
     onApplyCustomTheme: (UserCustomTheme) -> Unit,
@@ -109,7 +129,11 @@ fun SettingsScreen(
     onSetShowBattery: (Boolean) -> Unit,
     onSetShowFps: (Boolean) -> Unit,
     onSetShowNetSpeed: (Boolean) -> Unit = {},
+    onSetShowBluetoothBadge: (Boolean) -> Unit = {},
     onSetDynamicIslandEnabled: (Boolean) -> Unit = {},
+    onSetMessageDndEnabled: (Boolean) -> Unit = {},
+    onToggleBlockedMessagePackage: (String) -> Unit = {},
+    onClearBlockedMessagePackages: () -> Unit = {},
     onSetPrayerReminderEnabled: (Boolean) -> Unit = {},
     onSetPrayerLeadMinutes: (Int) -> Unit = {},
     onAddQuickControl: (QuickControlAction) -> Unit = {},
@@ -131,6 +155,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
+    var showBlockedAppsDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -188,6 +213,15 @@ fun SettingsScreen(
                     onCheckedChange = onSetShowNetSpeed,
                     icon = Icons.Rounded.SwapVert,
                     testTag = "settings_show_net_speed_switch"
+                )
+
+                HyperToggleRow(
+                    title = stringResource(R.string.label_show_bluetooth_badge),
+                    subtitle = stringResource(R.string.label_show_bluetooth_badge_desc),
+                    checked = settings.showBluetoothBadge,
+                    onCheckedChange = onSetShowBluetoothBadge,
+                    icon = Icons.Rounded.BluetoothConnected,
+                    testTag = "settings_show_bluetooth_badge_switch"
                 )
 
                 HyperToggleRow(
@@ -300,6 +334,16 @@ fun SettingsScreen(
                     Text(stringResource(R.string.action_customize_shape_colors))
                 }
             }
+        }
+
+        item {
+            MessageBlockerDndCard(
+                settings = settings,
+                onSetMessageDndEnabled = onSetMessageDndEnabled,
+                onToggleBlockedPackage = onToggleBlockedMessagePackage,
+                onClearBlockedPackages = onClearBlockedMessagePackages,
+                onOpenPicker = { showBlockedAppsDialog = true }
+            )
         }
 
         item {
@@ -595,6 +639,303 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (showBlockedAppsDialog) {
+        BlockedMessageAppsDialog(
+            installedApps = installedApps,
+            blockedPackages = settings.blockedMessagePackages,
+            resolveAppIcon = resolveAppIcon,
+            onTogglePackage = onToggleBlockedMessagePackage,
+            onClearAll = onClearBlockedMessagePackages,
+            onDismiss = { showBlockedAppsDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun MessageBlockerDndCard(
+    settings: ClockSettings,
+    onSetMessageDndEnabled: (Boolean) -> Unit,
+    onToggleBlockedPackage: (String) -> Unit,
+    onClearBlockedPackages: () -> Unit,
+    onOpenPicker: () -> Unit
+) {
+    val context = LocalContext.current
+    val blockedList = settings.blockedMessagePackages.toList().sorted()
+
+    HyperCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                HyperSectionTitle(
+                    title = stringResource(R.string.section_message_dnd),
+                    icon = Icons.Rounded.NotificationsOff
+                )
+            }
+            if (blockedList.isNotEmpty()) {
+                TextButton(onClick = onClearBlockedPackages) {
+                    Text(stringResource(R.string.mini_msg_clear), maxLines = 1)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.message_dnd_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
+        HyperToggleRow(
+            title = stringResource(R.string.label_message_dnd),
+            subtitle = stringResource(R.string.label_message_dnd_desc),
+            checked = settings.messageDndEnabled,
+            onCheckedChange = onSetMessageDndEnabled,
+            icon = Icons.Rounded.NotificationsOff,
+            testTag = "settings_message_dnd_switch"
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.label_blocked_apps_title, blockedList.size),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+
+        if (blockedList.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                blockedList.forEach { pkg ->
+                    val label = remember(pkg) {
+                        runCatching {
+                            val pm = context.packageManager
+                            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                        }.getOrElse { pkg.substringAfterLast('.') }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onToggleBlockedPackage(pkg) }
+                            .testTag("settings_unblock_$pkg")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                maxLines = 1
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.label_blocked),
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        FilledTonalButton(
+            onClick = onOpenPicker,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("manage_blocked_apps_button")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Block,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.action_manage_blocked_apps), maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun BlockedMessageAppsDialog(
+    installedApps: List<InstalledAppInfo>,
+    blockedPackages: Set<String>,
+    resolveAppIcon: (String) -> Drawable?,
+    onTogglePackage: (String) -> Unit,
+    onClearAll: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(installedApps, query, blockedPackages) {
+        val base = if (query.isBlank()) {
+            installedApps
+        } else {
+            val q = query.trim().lowercase()
+            installedApps.filter {
+                it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
+            }
+        }
+        base.sortedByDescending { it.packageName in blockedPackages }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Block,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+                Text(stringResource(R.string.dialog_blocked_apps_title))
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.dialog_blocked_apps_search)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(filtered, key = { it.packageName }) { app ->
+                        val isBlocked = app.packageName in blockedPackages
+                        val drawable = remember(app.packageName) { resolveAppIcon(app.packageName) }
+                        val bitmap = remember(drawable) { drawable?.toSafeBitmap(72) }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isBlocked) {
+                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (isBlocked) MaterialTheme.colorScheme.error
+                                else Color.Transparent
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onTogglePackage(app.packageName) }
+                                .testTag("block_app_row_${app.packageName}")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                if (bitmap != null) {
+                                    Image(
+                                        bitmap = bitmap.asImageBitmap(),
+                                        contentDescription = app.label,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Apps,
+                                        contentDescription = app.label,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = app.label,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = app.packageName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isBlocked) {
+                                        MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
+                                    } else {
+                                        StatusEmerald.copy(alpha = 0.14f)
+                                    }
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            if (isBlocked) R.string.label_blocked else R.string.label_allowed
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isBlocked) MaterialTheme.colorScheme.error else StatusEmerald,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.qs_done))
+            }
+        },
+        dismissButton = {
+            if (blockedPackages.isNotEmpty()) {
+                TextButton(onClick = onClearAll) {
+                    Text(stringResource(R.string.mini_msg_clear), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    )
 }
 
 @Composable

@@ -26,6 +26,7 @@ class MessageNotificationListenerService : NotificationListenerService() {
 
     private fun processNotification(sbn: StatusBarNotification) {
         if (sbn.packageName == packageName) return
+        if (MessageNotificationStore.isBlockedFor(sbn.packageName)) return
         val notification = sbn.notification ?: return
 
         // Skip ongoing background service or progress notifications

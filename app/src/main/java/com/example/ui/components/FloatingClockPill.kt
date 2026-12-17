@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Battery3Bar
 import androidx.compose.material.icons.rounded.Battery5Bar
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.BluetoothConnected
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
@@ -62,7 +63,9 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
@@ -135,6 +138,7 @@ import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.ui.theme.SpaceGroteskFamily
 import com.example.util.PrayerTimeCalculator
 import com.example.util.PrayerType
+import com.example.util.rememberBluetoothAudioState
 import com.example.util.rememberLiveNetSpeed
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -193,6 +197,8 @@ fun FloatingClockPill(
     onQuickToggleNetSpeed: (() -> Unit)? = null,
     onQuickToggleCrosshair: (() -> Unit)? = null,
     onQuickTogglePrayer: (() -> Unit)? = null,
+    onQuickToggleMediaPlayPause: (() -> Unit)? = null,
+    onQuickToggleMessageDnd: (() -> Unit)? = null,
     onQuickHideClock: (() -> Unit)? = null,
     onQuickCloseEdit: (() -> Unit)? = null,
     onAddQuickControl: ((QuickControlAction) -> Unit)? = null,
@@ -314,7 +320,9 @@ fun FloatingClockPill(
     val baseHorizontalPad = if (settings.clockShape == ClockShape.CIRCLE) 14f else 12f
     val baseVerticalPad = if (settings.clockShape == ClockShape.CIRCLE) 14f else 7f
     val itemGap = if (settings.compactMode) (4.5f * scale).dp else (7.5f * scale).dp
-    val hasSecondaryInfo = formattedDate.isNotEmpty() || ((settings.showBattery || settings.showFps || settings.showNetSpeed) && !isTimerMode)
+    val btAudioState = rememberBluetoothAudioState()
+    val showBluetoothPillBadge = !isTimerMode && settings.showBluetoothBadge && btAudioState.isBluetoothConnected
+    val hasSecondaryInfo = formattedDate.isNotEmpty() || ((settings.showBattery || settings.showFps || settings.showNetSpeed || showBluetoothPillBadge) && !isTimerMode)
 
     val prayerMinuteBucket = currentTimeMillis / 60_000L
     val nextPrayerInfo = remember(
@@ -599,6 +607,14 @@ fun FloatingClockPill(
                                     textShadow = textShadow
                                 )
                             }
+                            if (showBluetoothPillBadge) {
+                                BluetoothChip(
+                                    deviceName = btAudioState.deviceName,
+                                    compact = settings.compactMode,
+                                    scale = scale,
+                                    textShadow = textShadow
+                                )
+                            }
                             if (showShortcutsArrow) {
                                 Icon(
                                     imageVector = if (shortcutsExpanded) {
@@ -698,6 +714,14 @@ fun FloatingClockPill(
                                 textShadow = textShadow
                             )
                         }
+                        if (showBluetoothPillBadge) {
+                            BluetoothChip(
+                                deviceName = btAudioState.deviceName,
+                                compact = settings.compactMode,
+                                scale = scale,
+                                textShadow = textShadow
+                            )
+                        }
                     }
 
                     if (showPrayerBanner && nextPrayerInfo != null) {
@@ -791,6 +815,8 @@ fun FloatingClockPill(
                 QuickControlAction.NET_SPEED -> if (settings.showNetSpeed) Color(0xFF38BDF8) else Color.White
                 QuickControlAction.CROSSHAIR -> if (settings.crosshairEnabled) Color(0xFF34D399) else Color.White
                 QuickControlAction.PRAYER -> if (settings.prayerReminderEnabled) Color(0xFF34D399) else Color.White
+                QuickControlAction.MEDIA_PLAY_PAUSE -> Color(0xFF10B981)
+                QuickControlAction.MESSAGE_DND -> if (settings.messageDndEnabled) Color(0xFFFB7185) else Color.White
                 QuickControlAction.LOCK -> if (settings.isPositionLocked) Color(0xFFFBBF24) else Color.White
                 QuickControlAction.HIDE -> Color(0xFFFB7185)
             }
@@ -807,6 +833,7 @@ fun FloatingClockPill(
                 QuickControlAction.NET_SPEED -> settings.showNetSpeed
                 QuickControlAction.CROSSHAIR -> settings.crosshairEnabled
                 QuickControlAction.PRAYER -> settings.prayerReminderEnabled
+                QuickControlAction.MESSAGE_DND -> settings.messageDndEnabled
                 QuickControlAction.LOCK -> settings.isPositionLocked
                 else -> false
             }
@@ -830,6 +857,8 @@ fun FloatingClockPill(
                     QuickControlAction.NET_SPEED -> onQuickToggleNetSpeed?.invoke()
                     QuickControlAction.CROSSHAIR -> onQuickToggleCrosshair?.invoke()
                     QuickControlAction.PRAYER -> onQuickTogglePrayer?.invoke()
+                    QuickControlAction.MEDIA_PLAY_PAUSE -> onQuickToggleMediaPlayPause?.invoke()
+                    QuickControlAction.MESSAGE_DND -> onQuickToggleMessageDnd?.invoke()
                     QuickControlAction.LOCK -> onQuickToggleLock?.invoke()
                     QuickControlAction.HIDE -> onQuickHideClock?.invoke()
                 }
@@ -1324,6 +1353,47 @@ private fun NetSpeedChip(
 }
 
 @Composable
+private fun BluetoothChip(
+    deviceName: String?,
+    compact: Boolean,
+    scale: Float,
+    textShadow: Shadow
+) {
+    val tint = Color(0xFF38BDF8)
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.16f))
+            .border(0.75.dp, tint.copy(alpha = 0.50f), CircleShape)
+            .padding(horizontal = (5 * scale).dp, vertical = (1.5f * scale).dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy((2.5f * scale).dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.BluetoothConnected,
+            contentDescription = stringResource(R.string.mini_music_bt_connected_generic),
+            tint = tint,
+            modifier = Modifier.size((11.5f * scale).dp)
+        )
+        if (!compact && !deviceName.isNullOrBlank()) {
+            Text(
+                text = deviceName,
+                style = TextStyle(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = (9 * scale).sp,
+                    color = tint,
+                    shadow = textShadow
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = (62 * scale).dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun PrayerBadgeRow(
     prayerType: PrayerType,
     timeFormatted: String,
@@ -1587,6 +1657,8 @@ fun quickControlIcon(action: QuickControlAction, settings: ClockSettings = Clock
         QuickControlAction.NET_SPEED -> Icons.Rounded.SwapVert
         QuickControlAction.CROSSHAIR -> Icons.Rounded.GpsFixed
         QuickControlAction.PRAYER -> Icons.Rounded.NightsStay
+        QuickControlAction.MEDIA_PLAY_PAUSE -> Icons.Rounded.MusicNote
+        QuickControlAction.MESSAGE_DND -> Icons.Rounded.NotificationsOff
         QuickControlAction.LOCK -> if (settings.isPositionLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen
         QuickControlAction.HIDE -> Icons.Rounded.Close
     }
@@ -1611,6 +1683,8 @@ fun quickControlLabelRes(action: QuickControlAction): Int {
         QuickControlAction.NET_SPEED -> R.string.qs_net
         QuickControlAction.CROSSHAIR -> R.string.qs_crosshair
         QuickControlAction.PRAYER -> R.string.qs_prayer
+        QuickControlAction.MEDIA_PLAY_PAUSE -> R.string.qs_media
+        QuickControlAction.MESSAGE_DND -> R.string.qs_dnd
         QuickControlAction.LOCK -> R.string.qs_lock
         QuickControlAction.HIDE -> R.string.qs_hide
     }

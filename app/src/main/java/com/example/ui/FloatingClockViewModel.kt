@@ -5,6 +5,7 @@ import android.graphics.drawable.Drawable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.InstalledAppsRepository
+import com.example.data.MessageNotificationStore
 import com.example.data.SettingsRepository
 import com.example.model.AppThemeMode
 import com.example.model.ClockFontStyle
@@ -65,6 +66,14 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
 
     init {
         loadInstalledApps()
+        viewModelScope.launch {
+            settingsRepository.settingsFlow.collect { current ->
+                MessageNotificationStore.syncDndAndBlocks(
+                    dnd = current.messageDndEnabled,
+                    blocked = current.blockedMessagePackages
+                )
+            }
+        }
     }
 
     fun refreshPermissionsAndSyncService() {
@@ -199,6 +208,31 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsRepository.setShowNetSpeed(show) }
     }
 
+    fun setShowBluetoothBadge(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowBluetoothBadge(show) }
+    }
+
+    fun setMessageDndEnabled(enabled: Boolean) {
+        MessageNotificationStore.syncDndAndBlocks(enabled, settings.value.blockedMessagePackages)
+        viewModelScope.launch { settingsRepository.setMessageDndEnabled(enabled) }
+    }
+
+    fun toggleBlockedMessagePackage(packageName: String) {
+        if (packageName.isBlank()) return
+        val current = settings.value.blockedMessagePackages
+        val next = if (packageName in current) current - packageName else current + packageName
+        MessageNotificationStore.syncDndAndBlocks(settings.value.messageDndEnabled, next)
+        if (packageName in next) {
+            MessageNotificationStore.removeByPackage(packageName)
+        }
+        viewModelScope.launch { settingsRepository.setBlockedMessagePackages(next) }
+    }
+
+    fun clearBlockedMessagePackages() {
+        MessageNotificationStore.syncDndAndBlocks(settings.value.messageDndEnabled, emptySet())
+        viewModelScope.launch { settingsRepository.setBlockedMessagePackages(emptySet()) }
+    }
+
     fun setDynamicIslandEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setDynamicIslandEnabled(enabled) }
     }
@@ -297,6 +331,24 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun addCustomMiniApp(app: InstalledAppInfo) {
+        viewModelScope.launch {
+            settingsRepository.addCustomMiniApp(
+                ShortcutApp(
+                    packageName = app.packageName,
+                    label = app.label,
+                    activityName = app.activityName
+                )
+            )
+        }
+    }
+
+    fun removeCustomMiniApp(packageName: String) {
+        viewModelScope.launch {
+            settingsRepository.removeCustomMiniApp(packageName)
+        }
+    }
+
     fun setShowDivider(show: Boolean) {
         viewModelScope.launch { settingsRepository.setShowDivider(show) }
     }
@@ -375,6 +427,15 @@ class FloatingClockViewModel(application: Application) : AndroidViewModel(applic
             return false
         }
         FloatingClockService.openMiniApp(appContext, appType)
+        return true
+    }
+
+    fun openCustomMiniApp(app: ShortcutApp): Boolean {
+        if (!PermissionUtils.canDrawOverlays(appContext)) {
+            _hasOverlayPermission.value = false
+            return false
+        }
+        FloatingClockService.openCustomMiniApp(appContext, app.packageName)
         return true
     }
 

@@ -276,6 +276,8 @@
     <string name="accessibility_screen_translate_desc">Reads visible text on screen only when you tap Translate Screen inside the floating translator.</string>
 
     <string name="mini_app_freeform">Freeform</string>
+    <string name="mini_app_whatsapp">WhatsApp</string>
+    <string name="mini_app_tiktok">TikTok</string>
     <string name="mini_app_calc">Calculator</string>
     <string name="mini_app_notes">Sticky Note</string>
     <string name="mini_app_browser">Mini Browser</string>
@@ -286,6 +288,29 @@
     <string name="mini_app_fps">FPS Meter</string>
     <string name="mini_app_crosshair">Crosshair</string>
     <string name="mini_app_clipboard">Clipboard</string>
+    <string name="mini_add_custom_app">Add App</string>
+    <string name="mini_add_custom_app_title">Add Any App to MiniApps</string>
+    <string name="mini_add_custom_app_desc">Pin any installed app to open and switch between them inside MiniApps.</string>
+    <string name="mini_custom_added">Added</string>
+    <string name="mini_custom_add_btn">Add</string>
+    <string name="mini_custom_remove_btn">Remove from MiniApps</string>
+    <string name="mini_custom_open_floating">Open Floating Window</string>
+    <string name="mini_custom_open_normal">Open App</string>
+    <string name="mini_custom_notifs_title">Recent App Messages</string>
+    <string name="mini_custom_no_notifs">No recent notifications from this app yet.</string>
+    <string name="mini_wa_tab_chats">Chats</string>
+    <string name="mini_wa_tab_web">WhatsApp Web</string>
+    <string name="mini_wa_tab_send">Quick Send</string>
+    <string name="mini_wa_phone_hint">Phone with country code (e.g. +2010…)</string>
+    <string name="mini_wa_msg_hint">Type WhatsApp message…</string>
+    <string name="mini_wa_send_btn">Send via WhatsApp</string>
+    <string name="mini_wa_empty_chats">No WhatsApp messages captured yet. Enable notification access or use WhatsApp Web.</string>
+    <string name="mini_wa_not_installed">WhatsApp is not installed</string>
+    <string name="mini_tiktok_tab_foryou">For You</string>
+    <string name="mini_tiktok_tab_explore">Explore</string>
+    <string name="mini_tiktok_search_hint">Search TikTok videos or creators…</string>
+    <string name="mini_tiktok_translate_btn">Translate Captions</string>
+    <string name="mini_tiktok_not_installed">TikTok app is not installed; use the built-in feed above.</string>
     <string name="mini_freeform_search_hint">Search apps to float…</string>
     <string name="mini_freeform_xiaomi_perm_hint">Allow \"Display pop-up windows while running in background\" so Freeform apps launch from any screen.</string>
     <string name="mini_window_drag_hint">Drag here</string>
@@ -433,6 +458,50 @@
     <string name="customize_qs_available">Available to Add (%1$d)</string>
     <string name="customize_qs_all_added">All controls are already shown</string>
     <string name="customize_qs_reset">Reset Defaults</string>
+
+    <!-- Music Player, Bluetooth & PDF Reader -->
+    <string name="mini_app_music">Music</string>
+    <string name="mini_music_bt_connected">Bluetooth: %1$s</string>
+    <string name="mini_music_bt_connected_generic">Connected via Bluetooth</string>
+    <string name="mini_music_bt_speaker">Phone Audio (No Bluetooth)</string>
+    <string name="mini_music_playing">Playing</string>
+    <string name="mini_music_paused">Paused</string>
+    <string name="mini_music_no_track">Tap Play/Pause or open music app</string>
+    <string name="mini_music_rich_hint">Enable Notification Access for track title &amp; art</string>
+    <string name="mini_music_volume">Volume</string>
+    <string name="label_show_bluetooth_badge">Show Bluetooth Indicator</string>
+    <string name="label_show_bluetooth_badge_desc">Displays a Bluetooth icon on the floating clock when connected to another device</string>
+    <string name="qs_media">Music</string>
+
+    <string name="mini_app_pdf">PDF Reader</string>
+    <string name="mini_pdf_open_btn">Open PDF</string>
+    <string name="mini_pdf_empty_title">Floating PDF Reader</string>
+    <string name="mini_pdf_empty_desc">Choose any PDF file from your device to read and zoom above any app.</string>
+    <string name="mini_pdf_page_label">%1$d / %2$d</string>
+    <string name="mini_pdf_night_mode">Night</string>
+    <string name="mini_pdf_error">Could not read this PDF file. Try opening it again.</string>
+
+    <!-- Message DND & App Blocker -->
+    <string name="section_message_dnd">Message Blocker (DND)</string>
+    <string name="message_dnd_desc">Mute all incoming message alerts or block specific apps from showing notifications.</string>
+    <string name="label_message_dnd">Message DND Mode (Mute All)</string>
+    <string name="label_message_dnd_desc">Silences message capture, Dynamic Island popups, and voice reading</string>
+    <string name="label_blocked_apps_title">Blocked Apps (%1$d)</string>
+    <string name="action_manage_blocked_apps">Choose Apps to Block</string>
+    <string name="mini_msg_dnd_on">DND ON</string>
+    <string name="mini_msg_dnd_off">DND</string>
+    <string name="mini_msg_dnd_banner">Message DND Mode is ON — alerts are muted</string>
+    <string name="mini_msg_block_app">Block %1$s messages</string>
+    <string name="mini_msg_blocked_badge">%1$d blocked</string>
+    <string name="mini_msg_blocked_list">Blocked</string>
+    <string name="mini_msg_blocked_none">No blocked apps yet.</string>
+    <string name="mini_msg_blocked_toast">Blocked messages from %1$s</string>
+    <string name="dialog_blocked_apps_title">Block Apps from Messages</string>
+    <string name="dialog_blocked_apps_desc">Select apps whose messages should not be captured, translated, or shown.</string>
+    <string name="dialog_blocked_apps_search">Search apps…</string>
+    <string name="label_blocked">Blocked</string>
+    <string name="label_allowed">Allowed</string>
+    <string name="qs_dnd">DND</string>
 
     <!-- Feedback -->
     <string name="msg_position_reset">Clock position centered</string>

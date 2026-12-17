@@ -63,6 +63,7 @@ import com.example.model.ClockSettings
 import com.example.model.ClockShape
 import com.example.model.FloatingWidgetMode
 import com.example.model.MiniAppType
+import com.example.model.ShortcutApp
 import com.example.ui.components.CrosshairCanvasOverlay
 import com.example.ui.components.DynamicIslandNotification
 import com.example.ui.components.FloatingClockPill
@@ -70,6 +71,7 @@ import com.example.ui.components.FloatingMiniWindow
 import com.example.ui.components.rememberTtsHelper
 import com.example.ui.components.speakText
 import com.example.util.GoogleTranslateClient
+import com.example.util.MediaBluetoothHelper
 import com.example.util.PermissionUtils
 import com.example.util.rememberLiveBatteryStatus
 import kotlinx.coroutines.CoroutineScope
@@ -108,6 +110,8 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private val timeRefreshSignal = MutableStateFlow(System.currentTimeMillis())
     private val focusLaunchSignal = MutableStateFlow<Pair<Int, Long>?>(null)
     private val miniAppSignal = MutableStateFlow(MiniAppType.CALCULATOR)
+    private val customMiniAppPkgSignal = MutableStateFlow<String?>(null)
+    private val miniWindowRestoreSignal = MutableStateFlow(0L)
     private var lastSavedExpandedWidth = 0
     private var lastSavedExpandedHeight = 0
 
@@ -141,6 +145,10 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 val lockChanged = latestSettings.isPositionLocked != settings.isPositionLocked
                 val wasUnsetX = latestSettings.positionX != settings.positionX && settings.positionX == -1
                 latestSettings = settings
+                MessageNotificationStore.syncDndAndBlocks(
+                    dnd = settings.messageDndEnabled,
+                    blocked = settings.blockedMessagePackages
+                )
 
                 if (lockChanged) {
                     updateNotification(settings.isPositionLocked)
@@ -212,7 +220,14 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 }
                 val typeName = intent.getStringExtra(EXTRA_MINI_APP_TYPE)
                 val appType = MiniAppType.entries.firstOrNull { it.name == typeName } ?: MiniAppType.CALCULATOR
-                openOrSwitchMiniWindow(appType)
+                openOrSwitchMiniWindow(appType, customPackage = null)
+            }
+            ACTION_OPEN_CUSTOM_MINI_APP -> {
+                if (!PermissionUtils.canDrawOverlays(this)) {
+                    return START_NOT_STICKY
+                }
+                val pkg = intent.getStringExtra(EXTRA_CUSTOM_MINI_PACKAGE)?.takeIf { it.isNotBlank() }
+                openOrSwitchMiniWindow(MiniAppType.FREEFORM_APPS, customPackage = pkg)
             }
             else -> {
                 if (!PermissionUtils.canDrawOverlays(this)) {
@@ -357,12 +372,20 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 }
                 var focusEndAtMs by remember { mutableLongStateOf(0L) }
 
-                LaunchedEffect(incomingMessages, settings.dynamicIslandEnabled, settings.dynamicIslandTargetLang) {
-                    if (!settings.dynamicIslandEnabled) {
+                LaunchedEffect(
+                    incomingMessages,
+                    settings.dynamicIslandEnabled,
+                    settings.dynamicIslandTargetLang,
+                    settings.messageDndEnabled,
+                    settings.blockedMessagePackages
+                ) {
+                    if (!settings.dynamicIslandEnabled || settings.messageDndEnabled) {
                         activeIslandMsg = null
                         return@LaunchedEffect
                     }
-                    val newest = incomingMessages.firstOrNull() ?: return@LaunchedEffect
+                    val newest = incomingMessages.firstOrNull {
+                        it.packageName !in settings.blockedMessagePackages
+                    } ?: return@LaunchedEffect
                     if (newest.timestampMs >= serviceStartMs - 1_500L && newest.id != lastIslandMsgId) {
                         lastIslandMsgId = newest.id
                         activeIslandMsg = DynamicIslandNotification(
@@ -651,6 +674,16 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     onQuickTogglePrayer = {
                         serviceScope.launch {
                             settingsRepository.setPrayerReminderEnabled(!settings.prayerReminderEnabled)
+                        }
+                    },
+                    onQuickToggleMediaPlayPause = {
+                        MediaBluetoothHelper.togglePlayPause(this@FloatingClockService)
+                    },
+                    onQuickToggleMessageDnd = {
+                        val nextDnd = !settings.messageDndEnabled
+                        MessageNotificationStore.syncDndAndBlocks(nextDnd, settings.blockedMessagePackages)
+                        serviceScope.launch {
+                            settingsRepository.setMessageDndEnabled(nextDnd)
                         }
                     },
                     onQuickHideClock = {
@@ -1002,10 +1035,14 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }
     }
 
-    private fun openOrSwitchMiniWindow(appType: MiniAppType) {
+    private fun openOrSwitchMiniWindow(appType: MiniAppType, customPackage: String? = null) {
         if (!PermissionUtils.canDrawOverlays(this)) return
         miniAppSignal.value = appType
-        if (miniWindowRoot != null) return
+        customMiniAppPkgSignal.value = customPackage
+        if (miniWindowRoot != null) {
+            miniWindowRestoreSignal.value = System.currentTimeMillis()
+            return
+        }
 
         val density = resources.displayMetrics.density
         val screenW = resources.displayMetrics.widthPixels
@@ -1052,13 +1089,42 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             setViewTreeViewModelStoreOwner(this@FloatingClockService)
             setContent {
                 val activeApp by miniAppSignal.collectAsState()
+                val activeCustomPkg by customMiniAppPkgSignal.collectAsState()
+                val restoreTick by miniWindowRestoreSignal.collectAsState()
                 val settings by settingsRepository.settingsFlow.collectAsState(initial = latestSettings)
                 var isKeyboardFocusable by remember { mutableStateOf(false) }
                 var isMinimized by remember { mutableStateOf(false) }
                 var windowOpacity by remember { mutableFloatStateOf(1.0f) }
 
+                fun setMiniWindowMinimized(minimize: Boolean) {
+                    isMinimized = minimize
+                    if (minimize) {
+                        isKeyboardFocusable = false
+                        updateMiniWindowFocusability(false)
+                        if (params.width > 0) lastSavedExpandedWidth = params.width
+                        if (params.height > 0) lastSavedExpandedHeight = params.height
+                        params.width = WindowManager.LayoutParams.WRAP_CONTENT
+                        params.height = WindowManager.LayoutParams.WRAP_CONTENT
+                    } else {
+                        params.width = lastSavedExpandedWidth.coerceAtLeast((220 * density).roundToInt())
+                        params.height = lastSavedExpandedHeight.coerceAtLeast((250 * density).roundToInt())
+                    }
+                    miniWindowRoot?.let { v ->
+                        if (v.isAttachedToWindow) {
+                            runCatching { windowManager.updateViewLayout(v, params) }
+                        }
+                    }
+                }
+
+                LaunchedEffect(restoreTick) {
+                    if (restoreTick > 0L && isMinimized) {
+                        setMiniWindowMinimized(false)
+                    }
+                }
+
                 FloatingMiniWindow(
                     activeApp = activeApp,
+                    activeCustomPackage = activeCustomPkg,
                     settings = settings,
                     noteText = settings.quickNoteText,
                     tasks = settings.miniTasks,
@@ -1069,6 +1135,25 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     opacity = windowOpacity,
                     onSelectApp = { nextApp ->
                         miniAppSignal.value = nextApp
+                    },
+                    onSelectCustomPackage = { nextPkg ->
+                        customMiniAppPkgSignal.value = nextPkg
+                    },
+                    onAddCustomMiniApp = { info ->
+                        serviceScope.launch {
+                            settingsRepository.addCustomMiniApp(
+                                ShortcutApp(
+                                    packageName = info.packageName,
+                                    label = info.label,
+                                    activityName = info.activityName
+                                )
+                            )
+                        }
+                    },
+                    onRemoveCustomMiniApp = { pkg ->
+                        serviceScope.launch {
+                            settingsRepository.removeCustomMiniApp(pkg)
+                        }
                     },
                     onNoteChange = { text ->
                         serviceScope.launch {
@@ -1122,28 +1207,71 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                             ).show()
                         }
                     },
+                    onLaunchShortcut = { shortcut, forceFreeform ->
+                        val launched = appsRepository.launchShortcut(
+                            shortcut = shortcut,
+                            freeformMode = forceFreeform,
+                            windowSize = settings.freeformWindowSize
+                        )
+                        if (!launched) {
+                            Toast.makeText(
+                                this@FloatingClockService,
+                                getString(R.string.msg_launch_failed, shortcut.label),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
+                    resolveAppIcon = { pkg -> appsRepository.loadAppIcon(pkg) },
+                    onToggleMessageDnd = { enabled ->
+                        MessageNotificationStore.syncDndAndBlocks(enabled, settings.blockedMessagePackages)
+                        serviceScope.launch {
+                            settingsRepository.setMessageDndEnabled(enabled)
+                        }
+                    },
+                    onBlockMessagePackage = { pkg ->
+                        if (pkg.isNotBlank()) {
+                            val nextSet = settings.blockedMessagePackages + pkg
+                            MessageNotificationStore.syncDndAndBlocks(settings.messageDndEnabled, nextSet)
+                            MessageNotificationStore.removeByPackage(pkg)
+                            serviceScope.launch {
+                                settingsRepository.setBlockedMessagePackages(nextSet)
+                            }
+                        }
+                    },
+                    onUnblockMessagePackage = { pkg ->
+                        val nextSet = settings.blockedMessagePackages - pkg
+                        MessageNotificationStore.syncDndAndBlocks(settings.messageDndEnabled, nextSet)
+                        serviceScope.launch {
+                            settingsRepository.setBlockedMessagePackages(nextSet)
+                        }
+                    },
+                    onOpenBlockedAppsSettings = {
+                        setMiniWindowMinimized(true)
+                        val intent = Intent(this@FloatingClockService, MainActivity::class.java).apply {
+                            action = MainActivity.ACTION_OPEN_SETTINGS
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        }
+                        runCatching { startActivity(intent) }
+                    },
+                    onRequestPickPdf = {
+                        setMiniWindowMinimized(true)
+                        val intent = Intent(this@FloatingClockService, MainActivity::class.java).apply {
+                            action = MainActivity.ACTION_PICK_PDF
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        }
+                        runCatching { startActivity(intent) }
+                    },
+                    onOpenBluetoothSettings = {
+                        runCatching {
+                            startActivity(MediaBluetoothHelper.buildBluetoothSettingsIntent())
+                        }
+                    },
                     onToggleKeyboardFocus = { focusable ->
                         isKeyboardFocusable = focusable
                         updateMiniWindowFocusability(focusable)
                     },
                     onToggleMinimized = { minimize ->
-                        isMinimized = minimize
-                        if (minimize) {
-                            isKeyboardFocusable = false
-                            updateMiniWindowFocusability(false)
-                            if (params.width > 0) lastSavedExpandedWidth = params.width
-                            if (params.height > 0) lastSavedExpandedHeight = params.height
-                            params.width = WindowManager.LayoutParams.WRAP_CONTENT
-                            params.height = WindowManager.LayoutParams.WRAP_CONTENT
-                        } else {
-                            params.width = lastSavedExpandedWidth.coerceAtLeast((220 * density).roundToInt())
-                            params.height = lastSavedExpandedHeight.coerceAtLeast((250 * density).roundToInt())
-                        }
-                        miniWindowRoot?.let { v ->
-                            if (v.isAttachedToWindow) {
-                                runCatching { windowManager.updateViewLayout(v, params) }
-                            }
-                        }
+                        setMiniWindowMinimized(minimize)
                     },
                     onCycleOpacity = {
                         windowOpacity = when {
@@ -1358,8 +1486,10 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         const val ACTION_RESET_POSITION = "com.example.action.RESET_FLOATING_CLOCK_POSITION"
         const val ACTION_START_FOCUS_TIMER = "com.example.action.START_FOCUS_TIMER"
         const val ACTION_OPEN_MINI_APP = "com.example.action.OPEN_MINI_APP"
+        const val ACTION_OPEN_CUSTOM_MINI_APP = "com.example.action.OPEN_CUSTOM_MINI_APP"
         const val EXTRA_FOCUS_MINUTES = "extra_focus_minutes"
         const val EXTRA_MINI_APP_TYPE = "extra_mini_app_type"
+        const val EXTRA_CUSTOM_MINI_PACKAGE = "extra_custom_mini_package"
 
         fun start(context: Context) {
             val intent = Intent(context, FloatingClockService::class.java).apply {
@@ -1380,6 +1510,14 @@ class FloatingClockService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             val intent = Intent(context, FloatingClockService::class.java).apply {
                 action = ACTION_OPEN_MINI_APP
                 putExtra(EXTRA_MINI_APP_TYPE, appType.name)
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun openCustomMiniApp(context: Context, packageName: String) {
+            val intent = Intent(context, FloatingClockService::class.java).apply {
+                action = ACTION_OPEN_CUSTOM_MINI_APP
+                putExtra(EXTRA_CUSTOM_MINI_PACKAGE, packageName)
             }
             ContextCompat.startForegroundService(context, intent)
         }

@@ -28,7 +28,26 @@ object MessageNotificationStore {
     private val _pendingTranslateText = MutableStateFlow<String?>(null)
     val pendingTranslateText: StateFlow<String?> = _pendingTranslateText.asStateFlow()
 
+    private val _dndEnabled = MutableStateFlow(false)
+    val dndEnabled: StateFlow<Boolean> = _dndEnabled.asStateFlow()
+
+    private val _blockedPackages = MutableStateFlow<Set<String>>(emptySet())
+    val blockedPackages: StateFlow<Set<String>> = _blockedPackages.asStateFlow()
+
+    fun syncDndAndBlocks(dnd: Boolean, blocked: Set<String>) {
+        _dndEnabled.value = dnd
+        _blockedPackages.value = blocked
+        if (blocked.isNotEmpty()) {
+            _messages.value = _messages.value.filterNot { it.packageName in blocked }
+        }
+    }
+
+    fun isBlockedFor(packageName: String): Boolean {
+        return _dndEnabled.value || packageName in _blockedPackages.value
+    }
+
     fun addOrUpdate(message: CapturedMessage) {
+        if (isBlockedFor(message.packageName)) return
         val current = _messages.value
         val duplicate = current.firstOrNull()?.let { latest ->
             latest.notificationKey == message.notificationKey &&
@@ -45,6 +64,10 @@ object MessageNotificationStore {
 
     fun removeById(id: String) {
         _messages.value = _messages.value.filterNot { it.id == id }
+    }
+
+    fun removeByPackage(packageName: String) {
+        _messages.value = _messages.value.filterNot { it.packageName == packageName }
     }
 
     fun clearAll() {

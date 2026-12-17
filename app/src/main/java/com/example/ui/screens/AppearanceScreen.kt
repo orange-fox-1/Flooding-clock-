@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BluetoothConnected
 import androidx.compose.material.icons.rounded.BorderStyle
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.ColorLens
@@ -126,6 +127,7 @@ fun AppearanceScreen(
     onSetShowBattery: (Boolean) -> Unit,
     onSetShowFps: (Boolean) -> Unit,
     onSetShowNetSpeed: (Boolean) -> Unit = {},
+    onSetShowBluetoothBadge: (Boolean) -> Unit = {},
     onSetShowDivider: (Boolean) -> Unit,
     onSetShowExpandArrow: (Boolean) -> Unit,
     onSetShowBorder: (Boolean) -> Unit,
@@ -350,6 +352,7 @@ fun AppearanceScreen(
                             onSetShowBattery = onSetShowBattery,
                             onSetShowFps = onSetShowFps,
                             onSetShowNetSpeed = onSetShowNetSpeed,
+                            onSetShowBluetoothBadge = onSetShowBluetoothBadge,
                             onSetShowAmPm = onSetShowAmPm,
                             onSetShowDivider = onSetShowDivider,
                             onSetShowExpandArrow = onSetShowExpandArrow,
@@ -891,6 +894,7 @@ private fun ElementsVisibilityCard(
     onSetShowBattery: (Boolean) -> Unit,
     onSetShowFps: (Boolean) -> Unit,
     onSetShowNetSpeed: (Boolean) -> Unit,
+    onSetShowBluetoothBadge: (Boolean) -> Unit,
     onSetShowAmPm: (Boolean) -> Unit,
     onSetShowDivider: (Boolean) -> Unit,
     onSetShowExpandArrow: (Boolean) -> Unit,
@@ -994,6 +998,15 @@ private fun ElementsVisibilityCard(
             onCheckedChange = onSetShowNetSpeed,
             icon = Icons.Rounded.SwapVert,
             testTag = "appearance_show_net_speed_switch"
+        )
+
+        HyperToggleRow(
+            title = stringResource(R.string.label_show_bluetooth_badge),
+            subtitle = stringResource(R.string.label_show_bluetooth_badge_desc),
+            checked = settings.showBluetoothBadge,
+            onCheckedChange = onSetShowBluetoothBadge,
+            icon = Icons.Rounded.BluetoothConnected,
+            testTag = "appearance_show_bluetooth_badge_switch"
         )
 
         if (!settings.is24Hour) {

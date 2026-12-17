@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppThemeMode
 import com.example.model.ClockFontStyle
@@ -119,6 +120,10 @@ class SettingsRepository private constructor(private val context: Context) {
         val PRAYER_CITY_LABEL = stringPreferencesKey("prayer_city_label")
         val PRAYER_METHOD_INDEX = intPreferencesKey("prayer_method_index")
         val QUICK_CONTROLS_JSON = stringPreferencesKey("quick_controls_json")
+        val CUSTOM_MINI_APPS = stringPreferencesKey("custom_mini_apps_v1")
+        val SHOW_BLUETOOTH_BADGE = booleanPreferencesKey("show_bluetooth_badge")
+        val MESSAGE_DND_ENABLED = booleanPreferencesKey("message_dnd_enabled")
+        val BLOCKED_MESSAGE_PACKAGES = stringSetPreferencesKey("blocked_message_packages_v1")
     }
 
     val settingsFlow: Flow<ClockSettings> = context.floatingClockDataStore.data
@@ -162,8 +167,11 @@ class SettingsRepository private constructor(private val context: Context) {
                 showBattery = prefs[Keys.SHOW_BATTERY] ?: true,
                 showFps = prefs[Keys.SHOW_FPS] ?: false,
                 showNetSpeed = prefs[Keys.SHOW_NET_SPEED] ?: false,
+                showBluetoothBadge = prefs[Keys.SHOW_BLUETOOTH_BADGE] ?: true,
                 dynamicIslandEnabled = prefs[Keys.DYNAMIC_ISLAND_ENABLED] ?: true,
                 dynamicIslandTargetLang = prefs[Keys.DYNAMIC_ISLAND_TARGET_LANG] ?: "ar",
+                messageDndEnabled = prefs[Keys.MESSAGE_DND_ENABLED] ?: false,
+                blockedMessagePackages = prefs[Keys.BLOCKED_MESSAGE_PACKAGES] ?: emptySet(),
                 showDivider = prefs[Keys.SHOW_DIVIDER] ?: true,
                 showExpandArrow = prefs[Keys.SHOW_EXPAND_ARROW] ?: true,
                 showBorder = prefs[Keys.SHOW_BORDER] ?: true,
@@ -215,7 +223,8 @@ class SettingsRepository private constructor(private val context: Context) {
                 prayerLongitude = prefs[Keys.PRAYER_LONGITUDE] ?: Double.NaN,
                 prayerCityLabel = prefs[Keys.PRAYER_CITY_LABEL] ?: "",
                 prayerMethodIndex = (prefs[Keys.PRAYER_METHOD_INDEX] ?: 0).coerceIn(0, 3),
-                quickControls = decodeQuickControls(prefs[Keys.QUICK_CONTROLS_JSON])
+                quickControls = decodeQuickControls(prefs[Keys.QUICK_CONTROLS_JSON]),
+                customMiniApps = decodeCustomMiniApps(prefs[Keys.CUSTOM_MINI_APPS])
             )
         }
 
@@ -322,6 +331,32 @@ class SettingsRepository private constructor(private val context: Context) {
         context.floatingClockDataStore.edit { it[Keys.DYNAMIC_ISLAND_TARGET_LANG] = langCode.ifBlank { "ar" } }
     }
 
+    suspend fun setShowBluetoothBadge(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.SHOW_BLUETOOTH_BADGE] = enabled }
+    }
+
+    suspend fun setMessageDndEnabled(enabled: Boolean) {
+        context.floatingClockDataStore.edit { it[Keys.MESSAGE_DND_ENABLED] = enabled }
+    }
+
+    suspend fun setBlockedMessagePackages(packages: Set<String>) {
+        context.floatingClockDataStore.edit {
+            it[Keys.BLOCKED_MESSAGE_PACKAGES] = packages.filter { pkg -> pkg.isNotBlank() }.toSet()
+        }
+    }
+
+    suspend fun toggleBlockedMessagePackage(packageName: String) {
+        if (packageName.isBlank()) return
+        context.floatingClockDataStore.edit { prefs ->
+            val current = prefs[Keys.BLOCKED_MESSAGE_PACKAGES] ?: emptySet()
+            prefs[Keys.BLOCKED_MESSAGE_PACKAGES] = if (current.contains(packageName)) {
+                current - packageName
+            } else {
+                current + packageName
+            }
+        }
+    }
+
     suspend fun setCrosshairEnabled(enabled: Boolean) {
         context.floatingClockDataStore.edit { it[Keys.CROSSHAIR_ENABLED] = enabled }
     }
@@ -379,6 +414,29 @@ class SettingsRepository private constructor(private val context: Context) {
     suspend fun resetQuickControls() {
         context.floatingClockDataStore.edit {
             it[Keys.QUICK_CONTROLS_JSON] = encodeQuickControls(QuickControlAction.defaultControls)
+        }
+    }
+
+    suspend fun setCustomMiniApps(apps: List<ShortcutApp>) {
+        context.floatingClockDataStore.edit {
+            it[Keys.CUSTOM_MINI_APPS] = encodeCustomMiniApps(apps.distinctBy { item -> item.packageName })
+        }
+    }
+
+    suspend fun addCustomMiniApp(app: ShortcutApp) {
+        context.floatingClockDataStore.edit { prefs ->
+            val current = decodeCustomMiniApps(prefs[Keys.CUSTOM_MINI_APPS])
+            if (current.none { it.packageName == app.packageName }) {
+                prefs[Keys.CUSTOM_MINI_APPS] = encodeCustomMiniApps(current + app)
+            }
+        }
+    }
+
+    suspend fun removeCustomMiniApp(packageName: String) {
+        context.floatingClockDataStore.edit { prefs ->
+            val updated = decodeCustomMiniApps(prefs[Keys.CUSTOM_MINI_APPS])
+                .filterNot { it.packageName == packageName }
+            prefs[Keys.CUSTOM_MINI_APPS] = encodeCustomMiniApps(updated)
         }
     }
 
@@ -1054,6 +1112,66 @@ class SettingsRepository private constructor(private val context: Context) {
                     QuickControlAction.entries.firstOrNull { it.name == trimmed }
                 }
                 .distinct()
+                .toList()
+        }
+
+        private fun escapeField(value: String): String {
+            return buildString(value.length) {
+                value.forEach { ch ->
+                    when (ch) {
+                        '\\' -> append("\\\\")
+                        '|' -> append("\\p")
+                        '\n' -> append("\\n")
+                        '\r' -> append("")
+                        else -> append(ch)
+                    }
+                }
+            }
+        }
+
+        private fun unescapeField(value: String): String {
+            val out = StringBuilder(value.length)
+            var i = 0
+            while (i < value.length) {
+                val ch = value[i]
+                if (ch == '\\' && i + 1 < value.length) {
+                    when (value[i + 1]) {
+                        '\\' -> { out.append('\\'); i += 2; continue }
+                        'p' -> { out.append('|'); i += 2; continue }
+                        'n' -> { out.append('\n'); i += 2; continue }
+                    }
+                }
+                out.append(ch)
+                i++
+            }
+            return out.toString()
+        }
+
+        internal fun encodeCustomMiniApps(apps: List<ShortcutApp>): String {
+            return apps.distinctBy { it.packageName }.joinToString("\n") { app ->
+                listOf(
+                    escapeField(app.packageName),
+                    escapeField(app.label),
+                    escapeField(app.activityName)
+                ).joinToString("|")
+            }
+        }
+
+        internal fun decodeCustomMiniApps(raw: String?): List<ShortcutApp> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return raw.split("\n")
+                .asSequence()
+                .filter { it.isNotBlank() }
+                .mapNotNull { line ->
+                    val parts = line.split("|")
+                    if (parts.isEmpty()) return@mapNotNull null
+                    val pkg = unescapeField(parts[0]).trim()
+                    if (pkg.isBlank()) return@mapNotNull null
+                    val lbl = unescapeField(parts.getOrElse(1) { "" }).trim().ifBlank { pkg }
+                    val act = unescapeField(parts.getOrElse(2) { "" }).trim()
+                    ShortcutApp(packageName = pkg, label = lbl, activityName = act)
+                }
+                .distinctBy { it.packageName }
                 .toList()
         }
     }

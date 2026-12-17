@@ -3,7 +3,9 @@ package com.example.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.drawable.Drawable
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Checklist
@@ -45,12 +48,15 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.GpsFixed
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MarkChatRead
 import androidx.compose.material.icons.rounded.Minimize
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
@@ -73,10 +79,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +101,7 @@ import com.example.model.FreeformWindowSize
 import com.example.model.InstalledAppInfo
 import com.example.model.MiniAppType
 import com.example.model.MiniTaskItem
+import com.example.model.ShortcutApp
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.PlusJakartaSansFamily
 import java.math.BigDecimal
@@ -102,6 +112,7 @@ import kotlin.math.roundToInt
 @Composable
 fun FloatingMiniWindow(
     activeApp: MiniAppType,
+    activeCustomPackage: String? = null,
     settings: ClockSettings = ClockSettings(),
     noteText: String,
     tasks: List<MiniTaskItem>,
@@ -111,6 +122,9 @@ fun FloatingMiniWindow(
     isMinimized: Boolean,
     opacity: Float,
     onSelectApp: (MiniAppType) -> Unit,
+    onSelectCustomPackage: (String?) -> Unit = {},
+    onAddCustomMiniApp: (InstalledAppInfo) -> Unit = {},
+    onRemoveCustomMiniApp: (String) -> Unit = {},
     onNoteChange: (String) -> Unit,
     onTasksChange: (List<MiniTaskItem>) -> Unit,
     onToggleShowFpsOnClock: (Boolean) -> Unit,
@@ -122,6 +136,14 @@ fun FloatingMiniWindow(
     onCrosshairAlpha: (Float) -> Unit = {},
     onSelectFreeformWindowSize: (FreeformWindowSize) -> Unit = {},
     onLaunchAppFreeform: (InstalledAppInfo) -> Unit = {},
+    onLaunchShortcut: (ShortcutApp, Boolean) -> Unit = { _, _ -> },
+    resolveAppIcon: (String) -> Drawable? = { null },
+    onToggleMessageDnd: (Boolean) -> Unit = {},
+    onBlockMessagePackage: (String) -> Unit = {},
+    onUnblockMessagePackage: (String) -> Unit = {},
+    onOpenBlockedAppsSettings: (() -> Unit)? = null,
+    onRequestPickPdf: () -> Unit = {},
+    onOpenBluetoothSettings: (() -> Unit)? = null,
     onToggleKeyboardFocus: (Boolean) -> Unit,
     onToggleMinimized: (Boolean) -> Unit,
     onCycleOpacity: () -> Unit,
@@ -139,8 +161,18 @@ fun FloatingMiniWindow(
     val currentResizeEnd by rememberUpdatedState(onResizeEnd)
     val currentRequestKeyboard by rememberUpdatedState { onToggleKeyboardFocus(true) }
 
+    var showAddAppPicker by remember { mutableStateOf(false) }
+    val activeCustomApp = remember(settings.customMiniApps, activeCustomPackage) {
+        if (activeCustomPackage.isNullOrBlank()) null
+        else settings.customMiniApps.firstOrNull { it.packageName == activeCustomPackage }
+    }
+
     if (isMinimized) {
         val bubbleIcon = miniAppIconFor(activeApp)
+        val customBubbleDrawable = remember(activeCustomApp?.packageName) {
+            activeCustomApp?.let { resolveAppIcon(it.packageName) }
+        }
+        val customBubbleBitmap = remember(customBubbleDrawable) { customBubbleDrawable?.toSafeBitmap(96) }
         var totalDx by remember { mutableFloatStateOf(0f) }
         var totalDy by remember { mutableFloatStateOf(0f) }
 
@@ -193,6 +225,15 @@ fun FloatingMiniWindow(
                         color = Color(0xFF94A3B8)
                     )
                 }
+            } else if (customBubbleBitmap != null) {
+                Image(
+                    bitmap = customBubbleBitmap.asImageBitmap(),
+                    contentDescription = activeCustomApp?.label ?: stringResource(R.string.section_mini_apps),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                )
             } else {
                 Icon(
                     imageVector = bubbleIcon,
@@ -259,7 +300,11 @@ fun FloatingMiniWindow(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = stringResource(miniAppTitleRes(activeApp)),
+                        text = when {
+                            showAddAppPicker -> stringResource(R.string.mini_add_custom_app)
+                            activeCustomApp != null -> activeCustomApp.label
+                            else -> stringResource(miniAppTitleRes(activeApp))
+                        },
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -299,7 +344,7 @@ fun FloatingMiniWindow(
                 )
             }
 
-            // Row 2: Dedicated Scrollable Mini-App Switcher Bar (no drag interception)
+            // Row 2: Dedicated Scrollable Mini-App Switcher Bar (Built-in + Pinned Apps + Add App)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -310,13 +355,84 @@ fun FloatingMiniWindow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MiniAppType.entries.forEach { appType ->
+                    val accent = when (appType) {
+                        MiniAppType.WHATSAPP -> Color(0xFF25D366)
+                        MiniAppType.TIKTOK -> Color(0xFFFE2C55)
+                        MiniAppType.MUSIC_PLAYER -> Color(0xFF10B981)
+                        MiniAppType.PDF_READER -> Color(0xFFEF4444)
+                        else -> Color(0xFF38BDF8)
+                    }
                     MiniAppTabChip(
-                        selected = activeApp == appType,
+                        selected = !showAddAppPicker && activeCustomApp == null && activeApp == appType,
                         icon = miniAppIconFor(appType),
                         label = stringResource(miniAppTitleRes(appType)),
-                        onClick = { onSelectApp(appType) }
+                        accentColor = accent,
+                        onClick = {
+                            showAddAppPicker = false
+                            onSelectCustomPackage(null)
+                            onSelectApp(appType)
+                        }
                     )
                 }
+
+                settings.customMiniApps.forEach { customApp ->
+                    val appDrawable = remember(customApp.packageName) { resolveAppIcon(customApp.packageName) }
+                    val appBitmap = remember(appDrawable) { appDrawable?.toSafeBitmap(72) }
+                    val isSelected = !showAddAppPicker && activeCustomApp?.packageName == customApp.packageName
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isSelected) Color(0xFF38BDF8).copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f))
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) Color(0xFF38BDF8) else Color.Transparent,
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .clickable {
+                                showAddAppPicker = false
+                                onSelectCustomPackage(customApp.packageName)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (appBitmap != null) {
+                            Image(
+                                bitmap = appBitmap.asImageBitmap(),
+                                contentDescription = customApp.label,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Apps,
+                                contentDescription = customApp.label,
+                                tint = if (isSelected) Color(0xFF38BDF8) else Color(0xFFCBD5E1),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(
+                            text = customApp.label,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isSelected) Color.White else Color(0xFFCBD5E1),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Inline + Add App chip inside floating MiniApps bar
+                MiniAppTabChip(
+                    selected = showAddAppPicker,
+                    icon = Icons.Rounded.Add,
+                    label = stringResource(R.string.mini_add_custom_app),
+                    accentColor = Color(0xFF34D399),
+                    modifier = Modifier.testTag("mini_tab_add_custom_app"),
+                    onClick = { showAddAppPicker = !showAddAppPicker }
+                )
             }
 
             // Active Mini-App Body
@@ -325,54 +441,112 @@ fun FloatingMiniWindow(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                when (activeApp) {
-                    MiniAppType.FREEFORM_APPS -> MiniFreeformAppsBody(
-                        windowSize = freeformWindowSize,
+                when {
+                    showAddAppPicker -> MiniAddCustomAppBody(
+                        pinnedApps = settings.customMiniApps,
                         isKeyboardFocusable = isKeyboardFocusable,
+                        onRequestKeyboard = { currentRequestKeyboard() },
+                        onAddApp = { info -> onAddCustomMiniApp(info) },
+                        onRemoveApp = { pkg -> onRemoveCustomMiniApp(pkg) },
+                        onOpenPinnedApp = { shortcut ->
+                            showAddAppPicker = false
+                            onSelectCustomPackage(shortcut.packageName)
+                        }
+                    )
+                    activeCustomApp != null -> MiniCustomAppBody(
+                        app = activeCustomApp,
+                        appIcon = resolveAppIcon(activeCustomApp.packageName),
+                        windowSize = freeformWindowSize,
+                        targetLang = settings.dynamicIslandTargetLang,
                         onSelectWindowSize = onSelectFreeformWindowSize,
-                        onLaunchAppFreeform = { app ->
-                            onLaunchAppFreeform(app)
+                        onLaunchFreeform = {
+                            onLaunchShortcut(activeCustomApp, true)
                             onToggleMinimized(true)
                         },
-                        onRequestKeyboard = { currentRequestKeyboard() }
+                        onLaunchNormal = {
+                            onLaunchShortcut(activeCustomApp, false)
+                        },
+                        onRemoveApp = {
+                            onRemoveCustomMiniApp(activeCustomApp.packageName)
+                            onSelectCustomPackage(null)
+                        }
                     )
-                    MiniAppType.CALCULATOR -> MiniCalculatorBody()
-                    MiniAppType.STICKY_NOTE -> MiniStickyNoteBody(
-                        noteText = noteText,
-                        isKeyboardFocusable = isKeyboardFocusable,
-                        onNoteChange = onNoteChange,
-                        onRequestKeyboard = { currentRequestKeyboard() }
-                    )
-                    MiniAppType.MINI_BROWSER -> MiniBrowserBody(
-                        isKeyboardFocusable = isKeyboardFocusable,
-                        onRequestKeyboard = { currentRequestKeyboard() }
-                    )
-                    MiniAppType.UNIT_CONVERTER -> MiniUnitConverterBody()
-                    MiniAppType.CHECKLIST -> MiniChecklistBody(
-                        tasks = tasks,
-                        isKeyboardFocusable = isKeyboardFocusable,
-                        onTasksChange = onTasksChange,
-                        onRequestKeyboard = { currentRequestKeyboard() }
-                    )
-                    MiniAppType.GOOGLE_TRANSLATE -> MiniGoogleTranslateBody(
-                        isKeyboardFocusable = isKeyboardFocusable,
-                        onRequestKeyboard = { currentRequestKeyboard() }
-                    )
-                    MiniAppType.MESSAGE_READER -> MiniMessageReaderBody()
-                    MiniAppType.FPS_METER -> MiniFpsMeterBody(
-                        showFpsOnClock = showFpsOnClock,
-                        onToggleShowFpsOnClock = onToggleShowFpsOnClock
-                    )
-                    MiniAppType.CROSSHAIR -> MiniCrosshairBody(
-                        settings = settings,
-                        onToggleEnabled = onCrosshairToggle,
-                        onSelectStyle = onCrosshairStyle,
-                        onSelectColor = onCrosshairColor,
-                        onSizeChange = onCrosshairSize,
-                        onStrokeChange = onCrosshairStroke,
-                        onAlphaChange = onCrosshairAlpha
-                    )
-                    MiniAppType.CLIPBOARD -> MiniClipboardBody()
+                    else -> when (activeApp) {
+                        MiniAppType.FREEFORM_APPS -> MiniFreeformAppsBody(
+                            windowSize = freeformWindowSize,
+                            isKeyboardFocusable = isKeyboardFocusable,
+                            onSelectWindowSize = onSelectFreeformWindowSize,
+                            onLaunchAppFreeform = { app ->
+                                onLaunchAppFreeform(app)
+                                onToggleMinimized(true)
+                            },
+                            onRequestKeyboard = { currentRequestKeyboard() }
+                        )
+                        MiniAppType.WHATSAPP -> MiniWhatsAppBody(
+                            windowSize = freeformWindowSize,
+                            targetLang = settings.dynamicIslandTargetLang,
+                            isKeyboardFocusable = isKeyboardFocusable,
+                            onRequestKeyboard = { currentRequestKeyboard() },
+                            onMinimizeWindow = { onToggleMinimized(true) }
+                        )
+                        MiniAppType.TIKTOK -> MiniTikTokBody(
+                            windowSize = freeformWindowSize,
+                            targetLang = settings.dynamicIslandTargetLang,
+                            isKeyboardFocusable = isKeyboardFocusable,
+                            onRequestKeyboard = { currentRequestKeyboard() },
+                            onMinimizeWindow = { onToggleMinimized(true) }
+                        )
+                        MiniAppType.CALCULATOR -> MiniCalculatorBody()
+                        MiniAppType.STICKY_NOTE -> MiniStickyNoteBody(
+                            noteText = noteText,
+                            isKeyboardFocusable = isKeyboardFocusable,
+                            onNoteChange = onNoteChange,
+                            onRequestKeyboard = { currentRequestKeyboard() }
+                        )
+                        MiniAppType.MINI_BROWSER -> MiniBrowserBody(
+                            isKeyboardFocusable = isKeyboardFocusable,
+                            onRequestKeyboard = { currentRequestKeyboard() }
+                        )
+                        MiniAppType.UNIT_CONVERTER -> MiniUnitConverterBody()
+                        MiniAppType.CHECKLIST -> MiniChecklistBody(
+                            tasks = tasks,
+                            isKeyboardFocusable = isKeyboardFocusable,
+                            onTasksChange = onTasksChange,
+                            onRequestKeyboard = { currentRequestKeyboard() }
+                        )
+                        MiniAppType.GOOGLE_TRANSLATE -> MiniGoogleTranslateBody(
+                            isKeyboardFocusable = isKeyboardFocusable,
+                            onRequestKeyboard = { currentRequestKeyboard() }
+                        )
+                        MiniAppType.MESSAGE_READER -> MiniMessageReaderBody(
+                            messageDndEnabled = settings.messageDndEnabled,
+                            blockedPackages = settings.blockedMessagePackages,
+                            onToggleDnd = onToggleMessageDnd,
+                            onBlockApp = onBlockMessagePackage,
+                            onUnblockApp = onUnblockMessagePackage,
+                            onOpenBlockedAppsSettings = onOpenBlockedAppsSettings
+                        )
+                        MiniAppType.MUSIC_PLAYER -> MiniMusicPlayerBody(
+                            onOpenBluetoothSettings = onOpenBluetoothSettings
+                        )
+                        MiniAppType.PDF_READER -> MiniPdfReaderBody(
+                            onRequestPickPdf = onRequestPickPdf
+                        )
+                        MiniAppType.FPS_METER -> MiniFpsMeterBody(
+                            showFpsOnClock = showFpsOnClock,
+                            onToggleShowFpsOnClock = onToggleShowFpsOnClock
+                        )
+                        MiniAppType.CROSSHAIR -> MiniCrosshairBody(
+                            settings = settings,
+                            onToggleEnabled = onCrosshairToggle,
+                            onSelectStyle = onCrosshairStyle,
+                            onSelectColor = onCrosshairColor,
+                            onSizeChange = onCrosshairSize,
+                            onStrokeChange = onCrosshairStroke,
+                            onAlphaChange = onCrosshairAlpha
+                        )
+                        MiniAppType.CLIPBOARD -> MiniClipboardBody()
+                    }
                 }
             }
         }
@@ -419,6 +593,10 @@ fun FloatingMiniWindow(
 fun miniAppIconFor(appType: MiniAppType): ImageVector {
     return when (appType) {
         MiniAppType.FREEFORM_APPS -> Icons.Rounded.Apps
+        MiniAppType.WHATSAPP -> Icons.Rounded.Chat
+        MiniAppType.TIKTOK -> Icons.Rounded.MusicNote
+        MiniAppType.MUSIC_PLAYER -> Icons.Rounded.Headphones
+        MiniAppType.PDF_READER -> Icons.Rounded.PictureAsPdf
         MiniAppType.CALCULATOR -> Icons.Rounded.Calculate
         MiniAppType.STICKY_NOTE -> Icons.Rounded.EditNote
         MiniAppType.MINI_BROWSER -> Icons.Rounded.Language
@@ -435,6 +613,10 @@ fun miniAppIconFor(appType: MiniAppType): ImageVector {
 fun miniAppTitleRes(appType: MiniAppType): Int {
     return when (appType) {
         MiniAppType.FREEFORM_APPS -> R.string.mini_app_freeform
+        MiniAppType.WHATSAPP -> R.string.mini_app_whatsapp
+        MiniAppType.TIKTOK -> R.string.mini_app_tiktok
+        MiniAppType.MUSIC_PLAYER -> R.string.mini_app_music
+        MiniAppType.PDF_READER -> R.string.mini_app_pdf
         MiniAppType.CALCULATOR -> R.string.mini_app_calc
         MiniAppType.STICKY_NOTE -> R.string.mini_app_notes
         MiniAppType.MINI_BROWSER -> R.string.mini_app_browser
@@ -453,15 +635,17 @@ private fun MiniAppTabChip(
     selected: Boolean,
     icon: ImageVector,
     label: String,
+    accentColor: Color = Color(0xFF38BDF8),
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) Color(0xFF38BDF8).copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f))
+            .background(if (selected) accentColor.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f))
             .border(
                 width = 1.dp,
-                color = if (selected) Color(0xFF38BDF8) else Color.Transparent,
+                color = if (selected) accentColor else Color.Transparent,
                 shape = RoundedCornerShape(10.dp)
             )
             .clickable(onClick = onClick)
@@ -472,7 +656,7 @@ private fun MiniAppTabChip(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) Color(0xFF38BDF8) else Color(0xFFCBD5E1),
+            tint = if (selected) accentColor else Color(0xFFCBD5E1),
             modifier = Modifier.size(14.dp)
         )
         Text(

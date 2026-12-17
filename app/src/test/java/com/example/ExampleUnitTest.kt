@@ -7,6 +7,8 @@ import com.example.model.ClockVisualTheme
 import com.example.model.CrosshairStyle
 import com.example.model.FloatingWidgetMode
 import com.example.model.FreeformWindowSize
+import com.example.data.CapturedMessage
+import com.example.data.MessageNotificationStore
 import com.example.data.SettingsRepository
 import com.example.model.MiniAppType
 import com.example.model.QuickControlAction
@@ -76,8 +78,15 @@ class ExampleUnitTest {
         assertEquals(33, defaults.miniCounterTarget)
         assertFalse(defaults.gradientEnabled)
         assertFalse(defaults.glowEnabled)
-        assertEquals(11, MiniAppType.entries.size)
+        assertTrue(defaults.showBluetoothBadge)
+        assertFalse(defaults.messageDndEnabled)
+        assertTrue(defaults.blockedMessagePackages.isEmpty())
+        assertEquals(15, MiniAppType.entries.size)
         assertTrue(MiniAppType.entries.contains(MiniAppType.FREEFORM_APPS))
+        assertTrue(MiniAppType.entries.contains(MiniAppType.WHATSAPP))
+        assertTrue(MiniAppType.entries.contains(MiniAppType.TIKTOK))
+        assertTrue(MiniAppType.entries.contains(MiniAppType.MUSIC_PLAYER))
+        assertTrue(MiniAppType.entries.contains(MiniAppType.PDF_READER))
         assertTrue(MiniAppType.entries.contains(MiniAppType.GOOGLE_TRANSLATE))
         assertTrue(MiniAppType.entries.contains(MiniAppType.MESSAGE_READER))
         assertTrue(MiniAppType.entries.contains(MiniAppType.FPS_METER))
@@ -134,7 +143,7 @@ class ExampleUnitTest {
         val defaults = ClockSettings().quickControls
         assertEquals(QuickControlAction.defaultControls, defaults)
         assertTrue(defaults.isNotEmpty())
-        assertEquals(19, QuickControlAction.entries.size)
+        assertEquals(21, QuickControlAction.entries.size)
 
         // null key returns defaults; explicit empty string returns emptyList
         assertEquals(QuickControlAction.defaultControls, SettingsRepository.decodeQuickControls(null))
@@ -142,10 +151,54 @@ class ExampleUnitTest {
 
         val custom = listOf(
             QuickControlAction.PRAYER,
-            QuickControlAction.FPS,
+            QuickControlAction.MEDIA_PLAY_PAUSE,
+            QuickControlAction.MESSAGE_DND,
             QuickControlAction.LOCK
         )
         val encoded = SettingsRepository.encodeQuickControls(custom + QuickControlAction.PRAYER)
         assertEquals(custom, SettingsRepository.decodeQuickControls(encoded))
+    }
+
+    @Test
+    fun messageStore_dndAndBlockedPackages_filterIncomingMessages() {
+        MessageNotificationStore.clearAll()
+        MessageNotificationStore.syncDndAndBlocks(dnd = false, blocked = emptySet())
+
+        MessageNotificationStore.addOrUpdate(
+            CapturedMessage("1", "key1", "WhatsApp", "com.whatsapp", "Ali", "Hello", 100L)
+        )
+        MessageNotificationStore.addOrUpdate(
+            CapturedMessage("1b", "key1b", "Telegram", "com.telegram", "Omar", "Hi", 150L)
+        )
+        assertEquals(2, MessageNotificationStore.messages.value.size)
+
+        MessageNotificationStore.syncDndAndBlocks(dnd = false, blocked = setOf("com.whatsapp"))
+        assertTrue(MessageNotificationStore.isBlockedFor("com.whatsapp"))
+        MessageNotificationStore.addOrUpdate(
+            CapturedMessage("2", "key2", "WhatsApp", "com.whatsapp", "Ali", "Blocked", 200L)
+        )
+        assertEquals(1, MessageNotificationStore.messages.value.size)
+
+        MessageNotificationStore.syncDndAndBlocks(dnd = true, blocked = emptySet())
+        assertTrue(MessageNotificationStore.isBlockedFor("com.telegram"))
+        MessageNotificationStore.addOrUpdate(
+            CapturedMessage("3", "key3", "Telegram", "com.telegram", "Sara", "Silenced", 300L)
+        )
+        assertEquals(1, MessageNotificationStore.messages.value.size)
+
+        MessageNotificationStore.syncDndAndBlocks(dnd = false, blocked = emptySet())
+        MessageNotificationStore.clearAll()
+    }
+
+    @Test
+    fun customMiniApps_serialization_handlesEscapesAndDuplicates() {
+        assertTrue(ClockSettings().customMiniApps.isEmpty())
+        val items = listOf(
+            com.example.model.ShortcutApp("com.example.one", "App | One", "Main"),
+            com.example.model.ShortcutApp("com.example.two", "App \\ Two", "")
+        )
+        val encoded = SettingsRepository.encodeCustomMiniApps(items + items.first())
+        val decoded = SettingsRepository.decodeCustomMiniApps(encoded)
+        assertEquals(items, decoded)
     }
 }

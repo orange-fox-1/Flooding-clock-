@@ -276,6 +276,8 @@
     <string name="accessibility_screen_translate_desc">يقرأ النصوص الظاهرة على الشاشة فقط عند ضغطك على زر ترجمة الشاشة داخل المترجم العائم.</string>
 
     <string name="mini_app_freeform">نافذة حرة</string>
+    <string name="mini_app_whatsapp">واتساب</string>
+    <string name="mini_app_tiktok">تيك توك</string>
     <string name="mini_app_calc">الحاسبة</string>
     <string name="mini_app_notes">ملاحظة</string>
     <string name="mini_app_browser">متصفح</string>
@@ -286,6 +288,29 @@
     <string name="mini_app_fps">قارئ FPS</string>
     <string name="mini_app_crosshair">مؤشر التصويب</string>
     <string name="mini_app_clipboard">الحافظة</string>
+    <string name="mini_add_custom_app">إضافة تطبيق</string>
+    <string name="mini_add_custom_app_title">إضافة أي تطبيق إلى MiniApps</string>
+    <string name="mini_add_custom_app_desc">ثبّت أي تطبيق من جهازك ليظهر داخل نافذة التطبيقات المصغرة وتفتحه بسرعة.</string>
+    <string name="mini_custom_added">مضاف</string>
+    <string name="mini_custom_add_btn">إضافة</string>
+    <string name="mini_custom_remove_btn">حذف من MiniApps</string>
+    <string name="mini_custom_open_floating">فتح في نافذة عائمة</string>
+    <string name="mini_custom_open_normal">فتح التطبيق</string>
+    <string name="mini_custom_notifs_title">رسائل التطبيق الأخيرة</string>
+    <string name="mini_custom_no_notifs">لا توجد إشعارات حديثة لهذا التطبيق بعد.</string>
+    <string name="mini_wa_tab_chats">المحادثات</string>
+    <string name="mini_wa_tab_web">واتساب ويب</string>
+    <string name="mini_wa_tab_send">إرسال سريع</string>
+    <string name="mini_wa_phone_hint">رقم الهاتف بكود الدولة (مثال 2010…+)</string>
+    <string name="mini_wa_msg_hint">اكتب رسالة واتساب…</string>
+    <string name="mini_wa_send_btn">إرسال عبر واتساب</string>
+    <string name="mini_wa_empty_chats">لا توجد رسائل واتساب ملتقطة بعد. فعّل قراءة الإشعارات أو افتح واتساب ويب.</string>
+    <string name="mini_wa_not_installed">تطبيق واتساب غير مثبت على الجهاز</string>
+    <string name="mini_tiktok_tab_foryou">لك</string>
+    <string name="mini_tiktok_tab_explore">استكشاف</string>
+    <string name="mini_tiktok_search_hint">ابحث في تيك توك أو عن صانعي المحتوى…</string>
+    <string name="mini_tiktok_translate_btn">ترجمة التعليقات</string>
+    <string name="mini_tiktok_not_installed">تطبيق تيك توك غير مثبت؛ يمكنك استخدامه مباشرة بالداخل.</string>
     <string name="mini_freeform_search_hint">ابحث عن تطبيق لفتحه مصغراً…</string>
     <string name="mini_freeform_xiaomi_perm_hint">اسمح بإذن «عرض النوافذ المنبثقة أثناء التشغيل في الخلفية» لتفتح التطبيقات في نافذة حرة فوق أي شاشة.</string>
     <string name="mini_window_drag_hint">اسحب من هنا</string>
@@ -433,6 +458,50 @@
     <string name="customize_qs_available">متاح للإضافة (%1$d)</string>
     <string name="customize_qs_all_added">كل الأزرار مضافة حالياً</string>
     <string name="customize_qs_reset">استعادة الافتراضي</string>
+
+    <!-- Music Player, Bluetooth & PDF Reader -->
+    <string name="mini_app_music">الأغاني</string>
+    <string name="mini_music_bt_connected">بلوتوث متصل: %1$s</string>
+    <string name="mini_music_bt_connected_generic">متصل بالبلوتوث مع جهاز آخر</string>
+    <string name="mini_music_bt_speaker">سماعة الهاتف (بدون بلوتوث)</string>
+    <string name="mini_music_playing">قيد التشغيل</string>
+    <string name="mini_music_paused">متوقف مؤقتاً</string>
+    <string name="mini_music_no_track">اضغط تشغيل/إيقاف أو افتح مشغل الأغاني</string>
+    <string name="mini_music_rich_hint">فعّل إذن الإشعارات لعرض اسم الأغنية وصورتها</string>
+    <string name="mini_music_volume">الصوت</string>
+    <string name="label_show_bluetooth_badge">إظهار علامة البلوتوث في الساعة</string>
+    <string name="label_show_bluetooth_badge_desc">يظهر علامة بلوتوث على الساعة العائمة عندما يكون الهاتف متصلاً بجهاز آخر</string>
+    <string name="qs_media">الأغاني</string>
+
+    <string name="mini_app_pdf">قارئ PDF</string>
+    <string name="mini_pdf_open_btn">فتح ملف PDF</string>
+    <string name="mini_pdf_empty_title">قارئ PDF العائم</string>
+    <string name="mini_pdf_empty_desc">اختر أي ملف PDF من جهازك لقراءته وتكبيره في نافذة عائمة فوق أي تطبيق.</string>
+    <string name="mini_pdf_page_label">%1$d / %2$d</string>
+    <string name="mini_pdf_night_mode">ليلي</string>
+    <string name="mini_pdf_error">تعذر فتح ملف PDF، حاول اختياره مرة أخرى.</string>
+
+    <!-- Message DND & App Blocker -->
+    <string name="section_message_dnd">منع الرسائل (DND)</string>
+    <string name="message_dnd_desc">تحكم كامل في منع التطبيق من قراءة أو إظهار الرسائل كلها أو حظر تطبيقات محددة.</string>
+    <string name="label_message_dnd">وضع عدم الإزعاج للرسائل (كتم الكل)</string>
+    <string name="label_message_dnd_desc">يوقف التقاط الرسائل وتنبيهات الجزيرة التفاعلية والقراءة الصوتية</string>
+    <string name="label_blocked_apps_title">التطبيقات الممنوعة من الرسائل (%1$d)</string>
+    <string name="action_manage_blocked_apps">اختيار التطبيقات الممنوعة</string>
+    <string name="mini_msg_dnd_on">DND مفعّل</string>
+    <string name="mini_msg_dnd_off">DND</string>
+    <string name="mini_msg_dnd_banner">وضع منع الرسائل (DND) مفعّل — تم كتم التنبيهات</string>
+    <string name="mini_msg_block_app">منع رسائل %1$s</string>
+    <string name="mini_msg_blocked_badge">%1$d ممنوع</string>
+    <string name="mini_msg_blocked_list">الممنوعة</string>
+    <string name="mini_msg_blocked_none">لا توجد تطبيقات ممنوعة حالياً.</string>
+    <string name="mini_msg_blocked_toast">تم منع رسائل %1$s</string>
+    <string name="dialog_blocked_apps_title">منع التطبيقات من الرسائل (DND)</string>
+    <string name="dialog_blocked_apps_desc">حدد التطبيقات التي لا تريد التقاط أو عرض رسائلها داخل التطبيق.</string>
+    <string name="dialog_blocked_apps_search">ابحث عن تطبيق…</string>
+    <string name="label_blocked">ممنوع</string>
+    <string name="label_allowed">مسموح</string>
+    <string name="qs_dnd">كتم DND</string>
 
     <!-- Feedback -->
     <string name="msg_position_reset">تم توسيط موضع الساعة</string>

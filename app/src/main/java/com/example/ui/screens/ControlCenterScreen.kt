@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +38,8 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Language
@@ -49,8 +53,10 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.core.content.ContextCompat
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -59,6 +65,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -67,10 +74,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -140,6 +149,9 @@ fun ControlCenterScreen(
     onLaunchAppFreeform: (ShortcutApp) -> Unit,
     onLaunchInstalledAppFreeform: (InstalledAppInfo) -> Unit = {},
     onOpenMiniApp: (MiniAppType) -> Unit,
+    onOpenCustomMiniApp: (ShortcutApp) -> Unit = {},
+    onAddCustomMiniApp: (InstalledAppInfo) -> Unit = {},
+    onRemoveCustomMiniApp: (String) -> Unit = {},
     onToggleGhostMode: (Boolean) -> Unit,
     onOpenShortcuts: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
@@ -209,6 +221,9 @@ fun ControlCenterScreen(
                 onLaunchAppFreeform = onLaunchAppFreeform,
                 onLaunchInstalledAppFreeform = onLaunchInstalledAppFreeform,
                 onOpenMiniApp = onOpenMiniApp,
+                onOpenCustomMiniApp = onOpenCustomMiniApp,
+                onAddCustomMiniApp = onAddCustomMiniApp,
+                onRemoveCustomMiniApp = onRemoveCustomMiniApp,
                 onOpenShortcuts = onOpenShortcuts,
                 onOpenDeveloperOptions = onOpenDeveloperOptions,
                 resolveAppIcon = resolveAppIcon
@@ -435,6 +450,9 @@ private fun FreeformHubCard(
     onLaunchAppFreeform: (ShortcutApp) -> Unit,
     onLaunchInstalledAppFreeform: (InstalledAppInfo) -> Unit,
     onOpenMiniApp: (MiniAppType) -> Unit,
+    onOpenCustomMiniApp: (ShortcutApp) -> Unit,
+    onAddCustomMiniApp: (InstalledAppInfo) -> Unit,
+    onRemoveCustomMiniApp: (String) -> Unit,
     onOpenShortcuts: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     resolveAppIcon: (String) -> Drawable?
@@ -446,6 +464,7 @@ private fun FreeformHubCard(
     val needsXiaomiPopupPerm = remember(settings.launchInFreeformMode) {
         PermissionUtils.isXiaomiDevice() && !PermissionUtils.hasXiaomiBackgroundPopupPermission(context)
     }
+    var showAddAppDialog by remember { mutableStateOf(false) }
 
     HyperCard {
         // Part 1: Real Simultaneous Floating Mini-Windows (Overlay PiP-style)
@@ -461,54 +480,195 @@ private fun FreeformHubCard(
         )
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Unified 3-column grid: Built-in MiniApps (incl. WhatsApp & TikTok) + Custom Pinned Apps + "+ Add App"
+        val gridTiles = remember(settings.customMiniApps) {
+            buildList<Any> {
+                addAll(MiniAppType.entries)
+                addAll(settings.customMiniApps)
+                add("ADD_CUSTOM_APP")
+            }
+        }
+
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            MiniAppType.entries.chunked(3).forEach { rowApps ->
+            gridTiles.chunked(3).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    rowApps.forEach { appType ->
-                        val icon = miniAppIconFor(appType)
-                        val labelRes = miniAppTitleRes(appType)
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { onOpenMiniApp(appType) }
-                                .testTag("launch_mini_${appType.name.lowercase()}")
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = stringResource(labelRes),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                    rowItems.forEach { item ->
+                        when (item) {
+                            is MiniAppType -> {
+                                val icon = miniAppIconFor(item)
+                                val labelRes = miniAppTitleRes(item)
+                                val accentColor = when (item) {
+                                    MiniAppType.WHATSAPP -> Color(0xFF25D366)
+                                    MiniAppType.TIKTOK -> Color(0xFFFE2C55)
+                                    MiniAppType.MUSIC_PLAYER -> Color(0xFF10B981)
+                                    MiniAppType.PDF_READER -> Color(0xFFEF4444)
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
+                                val bgColor = when (item) {
+                                    MiniAppType.WHATSAPP -> Color(0xFF25D366).copy(alpha = 0.14f)
+                                    MiniAppType.TIKTOK -> Color(0xFFFE2C55).copy(alpha = 0.13f)
+                                    MiniAppType.MUSIC_PLAYER -> Color(0xFF10B981).copy(alpha = 0.14f)
+                                    MiniAppType.PDF_READER -> Color(0xFFEF4444).copy(alpha = 0.13f)
+                                    else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = bgColor,
+                                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.40f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable { onOpenMiniApp(item) }
+                                        .testTag("launch_mini_${item.name.lowercase()}")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = stringResource(labelRes),
+                                            tint = accentColor,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            is ShortcutApp -> {
+                                val drawable = remember(item.packageName) { resolveAppIcon(item.packageName) }
+                                val bitmap = remember(drawable) { drawable?.toSafeBitmap(112) }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .clickable { onOpenCustomMiniApp(item) }
+                                            .testTag("launch_custom_mini_${item.packageName}")
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            if (bitmap != null) {
+                                                Image(
+                                                    bitmap = bitmap.asImageBitmap(),
+                                                    contentDescription = item.label,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Apps,
+                                                    contentDescription = item.label,
+                                                    tint = MaterialTheme.colorScheme.secondary,
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = item.label,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .minimumInteractiveComponentSize()
+                                            .clickable { onRemoveCustomMiniApp(item.packageName) },
+                                        contentAlignment = Alignment.TopEnd
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(3.dp)
+                                                .size(18.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.errorContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = stringResource(R.string.mini_custom_remove_btn),
+                                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            else -> {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = StatusEmerald.copy(alpha = 0.14f),
+                                    border = BorderStroke(1.dp, StatusEmerald.copy(alpha = 0.50f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable { showAddAppDialog = true }
+                                        .testTag("add_custom_mini_app_tile")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = stringResource(R.string.mini_add_custom_app),
+                                            tint = StatusEmerald,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.mini_add_custom_app),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = StatusEmerald,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                    repeat(3 - rowApps.size) {
+                    repeat(3 - rowItems.size) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
+        }
+
+        if (showAddAppDialog) {
+            AddCustomMiniAppDialog(
+                installedApps = installedApps,
+                pinnedPackages = remember(settings.customMiniApps) {
+                    settings.customMiniApps.map { it.packageName }.toSet()
+                },
+                onAddApp = onAddCustomMiniApp,
+                onRemoveApp = onRemoveCustomMiniApp,
+                onDismiss = { showAddAppDialog = false }
+            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -1479,4 +1639,170 @@ private fun PermissionRow(
             }
         }
     }
+}
+
+@Composable
+private fun AddCustomMiniAppDialog(
+    installedApps: List<InstalledAppInfo>,
+    pinnedPackages: Set<String>,
+    onAddApp: (InstalledAppInfo) -> Unit,
+    onRemoveApp: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val filteredApps = remember(installedApps, query) {
+        val clean = query.trim().lowercase()
+        if (clean.isEmpty()) installedApps
+        else installedApps.filter {
+            it.label.lowercase().contains(clean) || it.packageName.lowercase().contains(clean)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.mini_add_custom_app_title),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+                Text(
+                    text = stringResource(R.string.mini_add_custom_app_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it.take(40) },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.mini_freeform_search_hint)) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.mini_cd_close),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { query = "" }
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("custom_mini_app_search")
+                )
+
+                if (filteredApps.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.picker_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(filteredApps, key = { it.packageName }) { app ->
+                            val isAdded = pinnedPackages.contains(app.packageName)
+                            val bitmap = remember(app.packageName) { app.icon?.toSafeBitmap(96) }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isAdded) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        if (isAdded) onRemoveApp(app.packageName) else onAddApp(app)
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    if (bitmap != null) {
+                                        Image(
+                                            bitmap = bitmap.asImageBitmap(),
+                                            contentDescription = app.label,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Apps,
+                                            contentDescription = app.label,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = app.label,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = app.packageName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isAdded) StatusEmerald else MaterialTheme.colorScheme.primary
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isAdded) Icons.Rounded.Check else Icons.Rounded.Add,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(
+                                                    if (isAdded) R.string.mini_custom_added else R.string.mini_custom_add_btn
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.qs_done))
+            }
+        }
+    )
 }
